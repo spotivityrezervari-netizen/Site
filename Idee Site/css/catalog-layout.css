@@ -94,6 +94,7 @@
     color: var(--catalog-muted);
 }
 .pagina-publica .entity-page .category-catalog-note { padding-inline: 0; margin-bottom: 0; }
+.pagina-publica .entity-page .category-cities { padding-inline: 0; }
 
 /* Sport pages (/terenuri/fotbal/ …): related sports and FAQ on the same column.
    (The intro sits inside the sport hero and keeps the hero's own spacing.) */
