@@ -1,0 +1,118 @@
+/* 2026-11-29 (owner: "la /terenuri/ nu sunt bine așezate, titlul e prea aproape de scris,
+   după vin distanțe prea mari"). Spacing and alignment for the catalog pages
+   (/terenuri/, sport/city pages, court and base pages). A global reset sets every
+   margin to 0, so each block gets its own rhythm here. Everything lines up on one
+   left edge, inside one 1080px column. Loaded after every other stylesheet. */
+
+.pagina-publica {
+    --catalog-width: 1080px;
+    --catalog-gutter: clamp(18px, 4vw, 24px);
+    --catalog-line: rgba(232, 241, 238, .1);
+    --catalog-muted: rgba(232, 241, 238, .66);
+}
+
+/* "Acasă › Terenuri": small, on the same left edge as the title. */
+.pagina-publica .category-breadcrumb {
+    justify-content: flex-start; gap: 6px 10px;
+    max-width: var(--catalog-width); margin: 28px auto 0; padding-inline: var(--catalog-gutter);
+    color: var(--catalog-muted); font-size: 14px; line-height: 1.5;
+}
+.pagina-publica .category-breadcrumb a { text-decoration: none; }
+.pagina-publica .category-breadcrumb a:hover { text-decoration: underline; }
+.pagina-publica .category-breadcrumb a::after { content: "›"; margin-left: 10px; color: var(--catalog-muted); }
+
+/* Page head: eyebrow → title → intro → button, evenly spaced. */
+.pagina-publica .entity-page {
+    max-width: var(--catalog-width);
+    padding: 20px var(--catalog-gutter) 24px;
+}
+.pagina-publica .entity-page .entity-eyebrow {
+    margin: 0 0 12px;
+    font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+}
+.pagina-publica .entity-page h1 {
+    margin: 0 0 18px;
+    font-size: clamp(32px, 4.6vw, 52px); line-height: 1.12; letter-spacing: -.02em;
+}
+.pagina-publica .entity-page :is(.entity-intro, .entity-description) {
+    max-width: 68ch; margin: 0 0 24px;
+    font-size: 17px; line-height: 1.65;
+}
+.pagina-publica .entity-page > .home-reserve-button { display: inline-flex; margin: 0 0 8px; }
+
+/* One block per sport: clear gap and a thin line above, small gap to its cards. */
+.pagina-publica .catalog-sport {
+    margin-top: 40px; padding-top: 28px;
+    border-top: 1px solid var(--catalog-line);
+}
+.pagina-publica .catalog-sport h2 {
+    margin: 0 0 16px;
+    font-size: clamp(20px, 2.4vw, 24px); line-height: 1.25; letter-spacing: -.01em;
+}
+.pagina-publica .entity-page .catalog-sport h2 a { color: #fff; text-decoration: none; }
+.pagina-publica .entity-page .catalog-sport h2 a::after {
+    content: "→"; margin-left: 10px; color: var(--design-green, #22c55e);
+    display: inline-block; transition: transform .2s ease;
+}
+.pagina-publica .entity-page .catalog-sport h2 a:hover { color: var(--design-green, #22c55e); }
+.pagina-publica .entity-page .catalog-sport h2 a:hover::after { transform: translateX(4px); }
+
+/* Cards keep their size: one court no longer stretches over the whole row. */
+.pagina-publica .entity-courts {
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 16px; margin-top: 0;
+}
+.pagina-publica .entity-courts > p {
+    grid-column: 1 / -1; margin: 0; padding: 16px 18px;
+    border: 1px dashed var(--catalog-line); border-radius: 16px;
+    color: var(--catalog-muted); font-size: 15px;
+}
+
+/* Sport + city links: same column, left aligned, as pills. */
+.pagina-publica .category-cities {
+    max-width: var(--catalog-width); margin: 40px auto 0;
+    padding: 28px var(--catalog-gutter) 0;
+    text-align: left;
+}
+.pagina-publica .category-cities::before {
+    content: ""; display: block; height: 1px; margin: -28px 0 28px; background: var(--catalog-line);
+}
+.pagina-publica .category-cities h2 { margin: 0 0 16px; font-size: clamp(20px, 2.4vw, 24px); color: #fff; }
+.pagina-publica .category-cities ul { justify-content: flex-start; gap: 10px; }
+.pagina-publica .category-cities a {
+    display: inline-flex; align-items: center; min-height: 38px; padding: 6px 14px;
+    border: 1px solid var(--catalog-line); border-radius: 999px;
+    background: rgba(232, 241, 238, .04);
+    font-size: 15px; text-decoration: none;
+}
+.pagina-publica .category-cities a:hover,
+.pagina-publica .category-cities a:focus-visible { border-color: var(--design-green, #22c55e); }
+
+/* "Catalog public actualizat la…" note: same column, quiet, with room before the footer. */
+.pagina-publica .category-catalog-note {
+    max-width: var(--catalog-width); margin: 32px auto 48px; padding-inline: var(--catalog-gutter);
+    color: var(--catalog-muted);
+}
+.pagina-publica .entity-page .category-catalog-note { padding-inline: 0; margin-bottom: 0; }
+
+/* Sport pages (/terenuri/fotbal/ …): related sports and FAQ on the same column.
+   (The intro sits inside the sport hero and keeps the hero's own spacing.) */
+.pagina-publica :is(.category-related, .category-faq) {
+    max-width: var(--catalog-width); padding-inline: var(--catalog-gutter);
+}
+.pagina-publica .category-related { justify-content: flex-start; margin: 32px auto 0; }
+.pagina-publica .category-faq { margin: 40px auto 0; }
+.pagina-publica .category-faq { text-align: left; }
+.pagina-publica .category-faq h2 { margin: 0 0 16px; font-size: clamp(20px, 2.4vw, 24px); text-align: left; }
+.pagina-publica .category-faq details { padding: 14px 0; border-top: 1px solid var(--catalog-line); }
+.pagina-publica .category-faq details p { margin: 10px 0 0; }
+
+@media (max-width: 767px) {
+    .pagina-publica .category-breadcrumb { margin-top: 20px; }
+    .pagina-publica .entity-page { padding-top: 16px; }
+    .pagina-publica .entity-page :is(.entity-intro, .entity-description) { font-size: 16px; }
+    .pagina-publica .catalog-sport { margin-top: 32px; padding-top: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pagina-publica .entity-page .catalog-sport h2 a::after { transition: none; }
+}

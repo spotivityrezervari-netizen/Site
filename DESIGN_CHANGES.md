@@ -3,6 +3,14 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-11-29 (68): Catalog pages spacing (/terenuri/, sport/city, court and base pages) (done by Claude, owner: "la /terenuri/ nu sunt bine așezate, titlul e prea aproape de scris, după vin distanțe prea mari")
+
+- Restore point: tag `design-before-catalog-layout` (c696280).
+- New file `css/catalog-layout.css?v=1`, loaded last; listed in scripts/public-files.json; SEO pages regenerated.
+- Cause: the global reset gives every heading margin 0, so the sport headings sat on the cards above, and the old 24px gap under them looked huge. A single court card also stretched over the whole row (auto-fit).
+- Now: one 1080px column, everything on the same left edge (breadcrumb "Acasă › Terenuri", FAQ and city links used to be centred). Eyebrow 12px → title 18px → intro 24px → button. Each sport block has 40px space + thin line above, 16px to its cards, a "→" after the name. Cards use auto-fill (keep their width). "No courts yet" is a dashed box. City links are pills. FAQ left-aligned on the same column.
+- Undo: delete css/catalog-layout.css, its <link> and public-files line, run `node scripts/generate-seo-pages.mjs`.
+
 ## 2026-11-29 (67): Three-bar menu rebuilt + Instagram button (done by Claude, owner: "aranjează în pagină când apeși pe cele trei linii, pe sporturi, așezare frumoasă, și adaugă un buton de Instagram")
 
 - Restore point: tag `design-before-menu-instagram` (0a5954f).
