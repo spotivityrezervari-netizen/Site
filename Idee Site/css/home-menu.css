@@ -1,0 +1,119 @@
+/* 2026-11-29 (owner's request): the menu behind the three bars (phones/tablets).
+   Sports are photo tiles in a two-column grid, the other entries are a tidy list
+   below them, and an Instagram button closes the menu. The footer also gets an
+   Instagram link, so desktop visitors (no three-bar menu) can find it too.
+   Loaded after every other stylesheet, so it wins over the old 30px text list. */
+
+.pagina-publica .home-instagram-link svg {
+    width: 20px; height: 20px; flex: 0 0 20px;
+    fill: none; stroke: currentColor; stroke-width: 1.8;
+}
+.pagina-publica .home-instagram-link .home-instagram-dot { fill: currentColor; stroke: none; }
+
+/* Footer link: small pill above the legal line, on every screen size. */
+.pagina-publica .home-footer { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pagina-publica .home-footer-instagram {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 40px; padding: 8px 16px;
+    border: 1px solid rgba(232, 241, 238, .22); border-radius: 999px;
+    color: #e8f1ee; font-size: 14px; font-weight: 600; text-decoration: none;
+    transition: border-color .2s ease, color .2s ease, background-color .2s ease;
+}
+.pagina-publica .home-footer-instagram:hover,
+.pagina-publica .home-footer-instagram:focus-visible {
+    border-color: var(--design-green, #22c55e); color: var(--design-green, #22c55e);
+    background: rgba(34, 197, 94, .08);
+}
+
+@media (max-width: 767px) {
+    .pagina-publica .home-mobile-menu:not([hidden]) {
+        display: flex; flex-direction: column; gap: 22px;
+        padding: 82px 20px 28px;
+        padding-top: calc(82px + env(safe-area-inset-top));
+        padding-bottom: max(28px, env(safe-area-inset-bottom));
+    }
+    .pagina-publica .home-mobile-links { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+
+    .pagina-publica .home-mobile-links .home-menu-heading {
+        margin: 6px 2px 0;
+        color: rgba(232, 241, 238, .6);
+        font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    }
+    .pagina-publica .home-mobile-links .home-menu-heading:first-child { margin-top: 0; }
+
+    /* Sport tiles: photo, dark fade at the bottom, name in the corner. */
+    .pagina-publica .home-menu-sports { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .pagina-publica .home-mobile-links .home-menu-sport {
+        position: relative; isolation: isolate; overflow: hidden;
+        display: flex; align-items: flex-end;
+        min-height: 104px; max-width: none; padding: 12px 14px;
+        border: 1px solid rgba(232, 241, 238, .14); border-radius: 18px;
+        background: #06292a center / cover no-repeat;
+        color: #fff; font-size: 19px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em;
+        text-align: left; text-shadow: 0 1px 8px rgba(0, 0, 0, .55);
+        box-shadow: 0 10px 24px rgba(0, 0, 0, .28);
+        transition: transform .2s ease, border-color .2s ease;
+    }
+    .pagina-publica .home-mobile-links .home-menu-sport::before {
+        content: ""; position: absolute; inset: 0; z-index: -1;
+        background: linear-gradient(180deg, rgba(1, 16, 18, .05) 25%, rgba(1, 16, 18, .82) 100%);
+    }
+    .pagina-publica .home-mobile-links .home-menu-sport:last-child { grid-column: 1 / -1; min-height: 92px; }
+    .pagina-publica .home-mobile-links .home-menu-sport:hover,
+    .pagina-publica .home-mobile-links .home-menu-sport:focus-visible { color: #fff; border-color: var(--design-green, #22c55e); }
+    .pagina-publica .home-mobile-links .home-menu-sport:active { transform: scale(.98); }
+    .pagina-publica .home-mobile-links .home-menu-sport[data-category-current] {
+        text-decoration: none; border-color: var(--design-green, #22c55e);
+        box-shadow: 0 0 0 2px var(--design-green, #22c55e) inset, 0 10px 24px rgba(0, 0, 0, .28);
+    }
+    .pagina-publica .home-menu-sport[data-sport-target="Fotbal"] { background-image: url("../assets/imagini/BackgroundFootball.avif"); }
+    .pagina-publica .home-menu-sport[data-sport-target="Baschet"] { background-image: url("../assets/imagini/BackgroundBasketball.avif"); }
+    .pagina-publica .home-menu-sport[data-sport-target="Tenis"] { background-image: url("../assets/imagini/TenisFINAL.webp"); background-position: 50% 80%; }
+    .pagina-publica .home-menu-sport[data-sport-target="Volei"] { background-image: url("../assets/imagini/BackgroundVoleyball.avif"); }
+    .pagina-publica .home-menu-sport[data-sport-target="Tenis Picior"] { background-image: url("../assets/imagini/BackgroundLavolei.avif"); background-position: 50% 30%; }
+
+    /* Other entries: one card with rows and thin separators. */
+    .pagina-publica .home-menu-actions {
+        display: flex; flex-direction: column;
+        border: 1px solid rgba(232, 241, 238, .12); border-radius: 18px;
+        background: rgba(232, 241, 238, .04); overflow: hidden;
+    }
+    .pagina-publica .home-mobile-links .home-menu-actions :is(button, a) {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        width: 100%; max-width: none; min-height: 54px; padding: 12px 16px;
+        border: 0; border-top: 1px solid rgba(232, 241, 238, .08); border-radius: 0;
+        background: transparent; color: #e8f1ee;
+        font-size: 17px; font-weight: 600; line-height: 1.25; letter-spacing: 0; text-align: left;
+    }
+    .pagina-publica .home-mobile-links .home-menu-actions :is(button, a):first-child { border-top: 0; }
+    .pagina-publica .home-mobile-links .home-menu-actions :is(button, a)::after {
+        content: ""; flex: 0 0 8px; width: 8px; height: 8px;
+        border-top: 2px solid currentColor; border-right: 2px solid currentColor;
+        transform: rotate(45deg); opacity: .45;
+    }
+    .pagina-publica .home-mobile-links .home-menu-actions :is(button, a):hover,
+    .pagina-publica .home-mobile-links .home-menu-actions :is(button, a):focus-visible {
+        background: rgba(34, 197, 94, .08); color: var(--design-green, #22c55e);
+    }
+
+    /* "Delete account" (added by account-deletion.js when signed in) stays a red button. */
+    .pagina-publica .home-mobile-links .home-menu-delete-account { align-self: flex-start; margin-top: 4px; }
+
+    /* Instagram at the bottom of the menu. */
+    .pagina-publica .home-menu-instagram {
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        margin-top: auto; min-height: 52px; padding: 12px 18px;
+        border-radius: 16px;
+        background: linear-gradient(115deg, #f58529 0%, #dd2a7b 45%, #8134af 75%, #515bd4 100%);
+        color: #fff; font-size: 16px; font-weight: 700; text-decoration: none;
+        box-shadow: 0 10px 24px rgba(221, 42, 123, .25);
+    }
+    .pagina-publica .home-menu-instagram:hover,
+    .pagina-publica .home-menu-instagram:focus-visible { color: #fff; filter: brightness(1.08); }
+}
+@media (min-width: 768px) {
+    .pagina-publica .home-menu-instagram { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pagina-publica :is(.home-menu-sport, .home-footer-instagram) { transition: none; }
+}

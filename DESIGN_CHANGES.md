@@ -3,6 +3,15 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-11-29 (67): Three-bar menu rebuilt + Instagram button (done by Claude, owner: "aranjează în pagină când apeși pe cele trei linii, pe sporturi, așezare frumoasă, și adaugă un buton de Instagram")
+
+- Restore point: tag `design-before-menu-instagram` (0a5954f).
+- New file `css/home-menu.css?v=1`, loaded last in index.html (and in every generated SEO page). Listed in scripts/public-files.json.
+- Menu (≤767px): "Sporturi" heading + 2-column grid of photo tiles (same photos as the hero gallery, dark fade, name bottom-left; "Tenis de picior" spans both columns; current category page gets a green outline). Below it "Mai mult": one rounded card with rows (Caută un teren, Profilul meu, Vezi baza sportivă, Înscrie-ți baza) and a chevron. At the bottom: Instagram button (Instagram gradient) → https://www.instagram.com/spotivity.ro/.
+- Footer (all screen sizes): small pill "@spotivity.ro" with the Instagram icon, above the legal line.
+- Markup: index.html menu now has `.home-menu-heading`, `.home-menu-sports > a.home-menu-sport`, `.home-menu-actions`; all data-* hooks unchanged, so JS and tests keep working. i18n keys home_menu_sporturi / home_menu_mai_mult / home_instagram in js/home.js (`?v=12`).
+- Undo: delete css/home-menu.css + its <link> + public-files line, restore the old menu markup and footer from the tag, run `node scripts/generate-seo-pages.mjs`.
+
 ## 2026-11-25 (66): Arena icons pulled in from the edges (done by Claude, owner: "centrează iconițele puțin mai pe mijloc, se taie mult din ele și pe desktop și pe telefon")
 
 - Restore point: tag `design-before-icons-centred` (d80ff71).
