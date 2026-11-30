@@ -54,10 +54,11 @@ let checks = 0;
       }
       return result;
     });
-    const beforeBusiness = await immutableState();
     const requests = [], errors = [], objects = new Map();
     const bookingWorkflow = await createBookingWorkflowFixture({pg, host,
       resolveUser: bearer => {const person = tokens.get(bearer); return person ? uid(person) : null;}, records: requests});
+    // After the workflow fixture: it installs the newer migrations (053 adds users_admin.mfa_required).
+    const beforeBusiness = await immutableState();
     let objectSequence = 200, rejectNextPhotoMetadata = false;
     const user = row => ({...row, aud: 'authenticated', role: 'authenticated', app_metadata: {provider: 'email'}, user_metadata: row.raw_user_meta_data, identities: []});
     const api = async route => serial(async () => {
@@ -74,7 +75,7 @@ let checks = 0;
       try {
         if (url.pathname === '/functions/v1/booking-workflow') return bookingWorkflow.browserRoute(route);
         await pg.exec('reset role');
-        await pg.query("select set_config('request.jwt.claim.sub',$1,false)", [person ? uid(person) : '']);
+        await pg.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',case when $1::text='' then '' else json_build_object('sub',$1::text,'aal','aal2')::text end,false)", [person ? uid(person) : '']);
         if (url.pathname.startsWith('/auth/v1/')) {
           if (url.pathname.endsWith('/logout')) return reply(204);
           if (url.pathname.endsWith('/token')) {

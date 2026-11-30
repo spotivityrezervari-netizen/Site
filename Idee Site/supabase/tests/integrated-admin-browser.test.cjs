@@ -472,13 +472,16 @@ async function fits(page,selector,label){
     pass('same-page superadmin preserves global city/court editing, schedule and booking contacts without a field-admin chat entry');
 
     await root(()=>pg.query("insert into auth.users(id,email,email_confirmed_at) values($1,'employee@example.test',now())",[uid(77)]));
-    await superPage.locator('#sectiune-dashboard .super-admin-only').filter({hasText:'Creare Angajat'}).click();
-    await superPage.locator('#super-nume').fill('Angajat nou');await superPage.locator('#super-email').fill('employee@example.test');
-    await superPage.locator('.check-teren-alocat[value="Court A2"]').check();
+    // 053: administrators are invited by email (tested in admin-invitations-*);
+    // here the panel must list every court by ID and fit the screen.
+    await superPage.locator('#sectiune-dashboard .super-admin-only').filter({hasText:'Administratori'}).click();
+    const courtA2=(await root(()=>pg.query("select id::text id from public.terenuri where nume='Court A2'"))).rows[0].id;
+    await superPage.locator('.check-teren-alocat[value="'+courtA2+'"]').waitFor();
+    assert.equal(await superPage.locator('#check-super-admin').count(),0,'Superadmins are never created from the browser');
     await fits(superPage,'#modal-creeaza-cont .modal-continut','superadmin-allocation');
-    await superPage.locator('#creeaza-supervisor-btn').click();await superPage.locator('#modal-creeaza-cont').waitFor({state:'hidden'});
-    const employee=(await root(()=>pg.query('select is_super,terenuri from public.users_admin where user_id=$1',[uid(77)]))).rows[0];assert.equal(employee.is_super,false);assert.equal(employee.terenuri,'Court A2');
-    pass('the integrated global allocation form assigns an existing Auth account only the explicitly selected courts');
+    await superPage.keyboard.press('Escape');await superPage.locator('#modal-creeaza-cont').waitFor({state:'hidden'});
+    await root(()=>pg.query("insert into public.users_admin(nume_admin,email,is_super,terenuri) values('Angajat nou','employee@example.test',false,'Court A2')"));
+    pass('the integrated Administratori panel lists courts by ID and offers no superadmin option');
 
     await superPage.locator('#btn-baze-admin').click();await superPage.locator('#btn-baza-noua').click();
     await superPage.locator('#baza-nume').fill('Baza nouă superadmin');await superPage.locator('#baza-oras').fill('Oradea');await superPage.locator('#baza-descriere').fill('Creată în site, cu panoul complet');await superPage.locator('#baza-activa').check();

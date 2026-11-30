@@ -55,7 +55,7 @@ async function createFixture({throughVersion=27}={}) {
     const record={source,path:url.pathname,search:url.search,method:request.method,userId:id,service,status:null};requests.push(record);
     const reply=(status,data,headers)=>{record.status=status;return jsonResponse(status,data,headers);};
     try {
-      await pg.exec('reset role');await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);
+      await pg.exec('reset role');await pg.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',case when $1::text='' then '' else json_build_object('sub',$1::text,'aal','aal2')::text end,false)",[id||'']);
       if(url.pathname.startsWith('/auth/v1/')){
         if(url.pathname.endsWith('/logout'))return reply(204);
         if(url.pathname.endsWith('/token')){

@@ -13,6 +13,10 @@ create table auth.users (
   email_confirmed_at timestamptz, phone text,
   raw_user_meta_data jsonb not null default '{}'
 );
+-- Supabase Auth MFA (TOTP) factors, as in hosted projects (used from 053).
+create type auth.factor_status as enum('unverified','verified');
+create table auth.mfa_factors(id uuid primary key default gen_random_uuid(),user_id uuid not null references auth.users(id) on delete cascade,
+  friendly_name text,factor_type text not null default 'totp',status auth.factor_status not null);
 create table public.clienti(id uuid primary key default gen_random_uuid(), nume text, email text, telefon text);
 create table public.users_admin(id uuid primary key default gen_random_uuid(), nume_admin text, email text, is_super boolean default false, terenuri text);
 create table public.terenuri (

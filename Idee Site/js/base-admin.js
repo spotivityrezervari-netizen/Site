@@ -428,6 +428,13 @@
         const operation = (async () => {
             const { data, error } = await db.rpc('get_admin_access');
             if (generation !== captured || userId !== owner || request !== currentRequest) return false;
+            // Administrators open the panel only after two-step verification
+            // (aal2). The server already withholds the scope when MFA applies.
+            if (!error && data && window.spotivityAdminMfa
+                && !window.spotivityAdminMfa.gate(data.mfa, { userId: owner, interactive: force })) {
+                clear();
+                return false;
+            }
             if (error || !data || typeof data.can_manage !== 'boolean') {
                 clear({ preserveOwner: ownerView });
                 return false;

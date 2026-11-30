@@ -131,7 +131,7 @@ async function openProfile(page) {
       try {
         if (url.pathname === '/functions/v1/booking-workflow') return bookingWorkflow.browserRoute(route);
         await pg.exec('reset role');
-        await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[person ? uid(person) : '']);
+        await pg.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',case when $1::text='' then '' else json_build_object('sub',$1::text,'aal','aal2')::text end,false)",[person ? uid(person) : '']);
         if (url.pathname.startsWith('/auth/v1/')) {
           if (url.pathname.endsWith('/logout')) { logoutCount++; return reply(204); }
           if (url.pathname.endsWith('/signup')) {

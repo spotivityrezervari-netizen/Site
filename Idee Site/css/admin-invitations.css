@@ -1,0 +1,48 @@
+/* Administrator invitations ("Administratori" panel), invitation link dialog
+   and two-step verification (MFA) dialog.
+   Added by Claude (30.11.2026) with basic layout only; the design AI may
+   restyle freely. The dialogs reuse .workflow-modal / .workflow-panel. */
+#btn-admin-mfa[hidden], #admin-invite-link[hidden] { display: none !important; }
+
+/* ---- Superadmin panel ---- */
+#modal-creeaza-cont .admin-invite-dialog { width: min(720px, 96vw); max-width: 720px; text-align: left; }
+.admin-invite-help { color: #cfd8cc; font-size: 14px; line-height: 1.6; margin: 0 0 14px; }
+.admin-invite-form { display: flex; flex-direction: column; gap: 4px; }
+.admin-invite-courts { border: 0; padding: 0; margin: 0; min-width: 0; }
+.admin-invite-courts legend { padding: 0; margin-bottom: 8px; }
+.admin-invite-court-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; padding: 10px; border-radius: 8px; background: rgba(0, 0, 0, .35); }
+.admin-invite-court { display: flex; align-items: center; gap: 10px; cursor: pointer; line-height: 1.4; overflow-wrap: anywhere; }
+.admin-invite-court input { width: 20px; height: 20px; flex-shrink: 0; margin: 0; }
+#creeaza-supervisor-btn { margin-top: 14px; }
+.admin-invite-status { min-height: 1.4em; margin: 10px 0 0; line-height: 1.6; overflow-wrap: anywhere; }
+.admin-invite-status.admin-invite-error { color: #ffc0b5; }
+.admin-invite-link { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.admin-invite-link input { flex: 1 1 260px; min-width: 0; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.admin-invite-link button { flex: 0 0 auto; width: auto; }
+.admin-invite-subtitle { margin: 22px 0 8px; font-size: 16px; color: #dfbf7a; }
+.admin-invite-list { display: flex; flex-direction: column; gap: 8px; }
+.admin-invite-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.admin-invite-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 280px; overflow-wrap: anywhere; line-height: 1.45; }
+.admin-invite-meta { font-size: 13px; color: #b8c2b4; }
+.admin-invite-revoked, .admin-invite-expired { opacity: .6; }
+.admin-mfa-off { color: #ffc0b5; }
+.admin-mfa-on { color: #a8e0b0; }
+.admin-invite-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-invite-action { width: auto; min-height: 40px; margin: 0; }
+.admin-invite-action.admin-invite-danger { background: #b3261e; border-color: #e5534b; color: #fff; }
+.admin-invite-empty { margin: 4px 0; color: #b8c2b4; }
+.admin-invite-audit { margin-top: 20px; }
+.admin-invite-audit summary { cursor: pointer; color: #dfbf7a; }
+.admin-audit { margin: 10px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #cfd8cc; overflow-wrap: anywhere; }
+
+/* ---- Invitation link and MFA dialogs ---- */
+.admin-invitation-modal, .admin-mfa-modal { z-index: 1300; }
+.admin-invitation-body p, .admin-mfa-body p { line-height: 1.6; overflow-wrap: anywhere; }
+.admin-invitation-courts { margin: 0 0 12px; padding-left: 20px; font-weight: 700; line-height: 1.6; }
+.admin-mfa-steps { margin: 0 0 14px; padding-left: 20px; line-height: 1.6; }
+.admin-mfa-qr { display: block; width: 200px; height: 200px; margin: 6px auto 12px; padding: 10px; border-radius: 12px; background: #fff; }
+.admin-mfa-secret { font-size: 13px; }
+.admin-mfa-secret code { display: inline-block; margin-top: 4px; font-family: ui-monospace, Consolas, monospace; letter-spacing: .5px; user-select: all; overflow-wrap: anywhere; }
+.admin-mfa-code { width: 100%; box-sizing: border-box; font-size: 24px; letter-spacing: 8px; text-align: center; font-family: ui-monospace, Consolas, monospace; }
+.admin-mfa-note { font-size: 13px; color: #b8c2b4; }
+.admin-mfa-profile-button { margin-top: 10px; }

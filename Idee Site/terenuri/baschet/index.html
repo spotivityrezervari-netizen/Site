@@ -60,6 +60,7 @@
     <script src="../../js/modules/public-chat.js?v=5" defer></script>
     <script src="../../js/public-navigation.js?v=6" defer></script>
     <script src="../../js/email-links.js?v=6" defer></script>
+    <script src="../../js/admin-invitation-accept.js?v=1" defer></script>
     <script src="../../js/app.js?v=34" defer></script>
     <!-- Administration uses its own live session context inside index. -->
     <script src="../../js/modules/admin-core.js?v=5" defer></script>
@@ -67,7 +68,7 @@
     <script src="../../js/modules/admin-schedule.js?v=7" defer></script>
     <script src="../../js/modules/admin-bookings.js?v=4" defer></script>
     <script src="../../js/modules/admin-courts.js?v=8" defer></script>
-    <script src="../../js/modules/admin-allocations.js?v=3" defer></script>
+    <script src="../../js/modules/admin-allocations.js?v=4" defer></script>
     <script src="../../js/modules/admin-history.js?v=8" defer></script>
     <script src="../../js/modules/admin-chat.js?v=4" defer></script>
     <script src="../../js/modules/admin-court-view.js?v=9" defer></script>
@@ -76,7 +77,8 @@
     <script src="../../js/admin-baze.js?v=9" defer></script>
     <script src="../../js/owner-home.js?v=17" defer></script>
     <script src="../../js/owner-court-create.js?v=7" defer></script>
-    <script src="../../js/base-admin.js?v=12" defer></script>
+    <script src="../../js/admin-mfa.js?v=1" defer></script>
+    <script src="../../js/base-admin.js?v=13" defer></script>
     <script src="../../js/admin-club-requests.js?v=4" defer></script>
     <script src="../../js/admin-sport-requests.js?v=3" defer></script>
     <link rel="stylesheet" href="../../css/home.css?v=8">
@@ -108,6 +110,7 @@
     <link rel="stylesheet" href="../../css/design-background.css?v=67">
     <script src="../../js/admin-announcements.js?v=4" defer></script>
     <link rel="stylesheet" href="../../css/admin-accounts.css?v=5">
+    <link rel="stylesheet" href="../../css/admin-invitations.css?v=1">
     <script src="../../js/account-deletion.js?v=2" defer></script>
     <script src="../../js/admin-analytics.js?v=7" defer></script>
     <link rel="stylesheet" href="../../css/home-menu.css?v=1">
@@ -650,7 +653,7 @@
                     <h2 style="font-size: 18px;">Adaugă Teren</h2>
                 </button>
                 <button type="button" class="card-sport admin-menu-card super-admin-only" style="display: none; padding: 20px;" data-open-modal="modal-creeaza-cont">
-                    <h2 style="font-size: 18px;">Creare Angajat</h2>
+                    <h2 style="font-size: 18px;">Administratori</h2>
                 </button>
 
                 <button type="button" id="btn-cereri-baze-admin" class="card-sport admin-menu-card" hidden>
@@ -788,21 +791,33 @@
     </div>
 
     <div class="modal" id="modal-creeaza-cont">
-        <div class="modal-continut modal-mare" style="border-color: #34c759; width: 100%; max-width: 550px;">
-            <button class="buton-inchidere" aria-label="Închide">X</button>
-            <div>
-                <h2 class="titlu-modal" style="font-size: 20px; text-align: left; color: #34c759;">Alocare Terenuri Angajat</h2>
-                <p style="color: #ccc; font-size: 13px; margin-top: -10px; margin-bottom: 10px;">(ATENȚIE: Contul cu parola trebuie creat întâi în Supabase Auth)</p>
-            </div>
-            <div class="formular-auth" style="display: flex; flex-direction: column; flex: 1;">
-                <div class="grup-input"><label>Nume Angajat / Admin</label><input type="text" id="super-nume"></div>
-                <div class="grup-input"><label>Adresă E-mail (Creată în Supabase)</label><input type="email" id="super-email"></div>
-                <div class="grup-input"><label>Bifează terenurile la care are acces:</label>
-                    <div id="container-checkbox-terenuri" style="display:flex; flex-direction:column; gap:5px; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 8px;"></div>
+        <section class="modal-continut modal-mare admin-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-invite-title">
+            <button type="button" class="buton-inchidere" aria-label="Închide">X</button>
+            <h2 class="titlu-modal" id="admin-invite-title">Administratori</h2>
+            <p class="admin-invite-help">Invită un administrator: primește un link pe email (valabil 72 de ore, o singură dată), intră cu aceeași adresă și activează verificarea în doi pași. Superadminii se creează doar din baza de date.</p>
+            <form id="admin-invite-form" class="formular-auth admin-invite-form" novalidate>
+                <div class="grup-input"><label for="super-nume">Nume</label><input type="text" id="super-nume" maxlength="120" autocomplete="off"></div>
+                <div class="grup-input"><label for="super-email">Adresă de email</label><input type="email" id="super-email" maxlength="254" autocomplete="off"></div>
+                <fieldset class="grup-input admin-invite-courts">
+                    <legend>Terenurile pe care le va administra</legend>
+                    <div id="container-checkbox-terenuri" class="admin-invite-court-list"></div>
+                </fieldset>
+                <button type="submit" id="creeaza-supervisor-btn" class="buton-rezervare">Trimite invitația</button>
+                <p id="admin-invite-status" class="admin-invite-status" role="status" aria-live="polite"></p>
+                <div id="admin-invite-link" class="admin-invite-link" hidden>
+                    <input type="text" id="admin-invite-link-value" readonly aria-label="Link de invitație">
+                    <button type="button" id="admin-invite-copy" class="btn-cont">Copiază linkul</button>
                 </div>
-                <button type="button" id="creeaza-supervisor-btn" class="buton-rezervare" style="margin-top: 20px; background: #34c759; color: black;">Alocă Terenuri</button>
-            </div>
-        </div>
+            </form>
+            <h3 class="admin-invite-subtitle">Invitații</h3>
+            <div id="admin-invite-list" class="admin-invite-list"></div>
+            <h3 class="admin-invite-subtitle">Administratori</h3>
+            <div id="admin-list" class="admin-invite-list"></div>
+            <details class="admin-invite-audit">
+                <summary>Jurnal de activitate</summary>
+                <div id="admin-audit-list"></div>
+            </details>
+        </section>
     </div>
 
     <div class="modal" id="modal-baze-admin">
