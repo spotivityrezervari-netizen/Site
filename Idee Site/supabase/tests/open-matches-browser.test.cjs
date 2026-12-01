@@ -67,13 +67,21 @@ const match = {id: MATCH, status: 'open', sport: 'Fotbal', court_name: 'Teren <b
   });
   await page.waitForSelector('.open-match-card');
   const card = await page.$eval('.open-match-card', node => node.textContent);
-  for (const text of ['Fotbal', '18:00–20:00', 'Baza A · Teren <b>1</b>', '8 din 10 jucători', 'mai trebuie 2 jucători', '25 lei', 'Mediu', 'Ana P.']) assert.ok(card.includes(text), `card: ${text}`);
+  for (const text of ['Fotbal', '18:00–20:00', 'Baza A · Teren <b>1</b>', '8 din 10 jucători', '2 locuri disponibile', '25 lei', 'Mediu', 'Ana P.']) assert.ok(card.includes(text), `card: ${text}`);
   assert.equal(await page.evaluate(() => !!document.querySelector('.open-match-card img:not(.open-match-photo), .open-match-card b') || window.pwned === 1), false, 'User text is never HTML');
   assert.equal(await page.$eval('.open-match-map', a => a.rel), 'noopener noreferrer');
   // The map, photo and venue come from the public court row.
   assert.equal(await page.$eval('.open-match-map', a => a.href), 'https://maps.app.goo.gl/court1');
   assert.equal(await page.$eval('.open-match-card img.open-match-photo', img => img.getAttribute('src')), PHOTO);
   assert.deepEqual(await page.evaluate(() => window.fromCalls.map(call => [call.table, call.ids])), [['terenuri', ['1']], ['baze_sportive', ['b1']]]);
+  // Live count: a refresh with one more player only changes the numbers, in place.
+  const before = await page.$('.open-match-card');
+  await page.evaluate(() => { window.responses.list_open_matches = [{...window.responses.list_open_matches[0], joined: 2, spots_left: 1}]; return window.SpotivityOpenMatches.reload(); });
+  assert.equal(await page.$eval('.open-match-card .open-match-spots', node => node.textContent), '1 loc disponibil');
+  assert.equal(await page.$eval('.open-match-card .open-match-players', node => node.textContent), '9 din 10 jucători');
+  assert.equal(await page.evaluate(node => node.isConnected, before), true, 'the card is updated, not redrawn');
+  await page.evaluate(() => { window.responses.list_open_matches = [{...window.responses.list_open_matches[0], joined: 1, spots_left: 2}]; return window.SpotivityOpenMatches.reload(); });
+  assert.equal(await page.$eval('.open-match-card .open-match-spots', node => node.textContent), '2 locuri disponibile');
   // GET reads never carry null arguments (they used to arrive as the text "null" and empty the list).
   assert.deepEqual(await page.evaluate(() => window.calls.find(call => call.name === 'list_open_matches').args), {p_limit: 100});
   assert.equal(await page.evaluate(() => window.nullGet || null), null);
@@ -166,9 +174,54 @@ const match = {id: MATCH, status: 'open', sport: 'Fotbal', court_name: 'Teren <b
   await page.click('#modal-open-matches button:has-text("Trimite contestația")');
   await page.waitForFunction(() => window.calls.some(call => call.name === 'contest_open_match_no_show'));
 
+  // Chat (055): only members get the button; text is never HTML; send, mark read, delete, report; read-only after; forbidden for others.
+  await page.evaluate(() => document.getElementById('modal-open-matches').spotivityDialog.close());
+  await page.evaluate(({MATCH}) => {
+   Object.assign(window.responses, {
+    my_open_match_chats: [{match_id: MATCH, unread: 2, can_write: true}],
+    open_match_chat: {match_id: MATCH, status: 'open', can_write: true, is_organizer: false, last_read_at: null, members: ['Ana P.', 'Ion I.'], messages: [
+     {id: 'm1', created_at: '2030-01-04T10:00:00+00:00', author_name: 'Ana P.', is_me: false, is_organizer: true, deleted: false, body: '<img src=x onerror="window.pwned=2">Salut', can_delete: false, can_report: true},
+     {id: 'm2', created_at: '2030-01-04T10:01:00+00:00', author_name: 'Ion I.', is_me: true, is_organizer: false, deleted: false, body: 'Vin', can_delete: true, can_report: false}]},
+    send_open_match_message: {id: 'm3'}, mark_open_match_chat_read: {}, delete_open_match_message: {}, report_open_match_message: {},
+    list_open_matches: [{...window.responses.list_open_matches[0], my_status: 'joined'}, {...window.responses.list_open_matches[0], id: 'other', my_status: null}]
+   });
+   return window.openMatchesUi.reload();
+  }, {MATCH});
+  await page.waitForFunction(() => document.querySelectorAll('[data-open-matches-list] .open-match-card').length === 2);
+  assert.deepEqual(await page.$$eval('[data-open-matches-list] .open-match-chat-open', nodes => nodes.map(node => node.textContent)), ['💬 Chat meci (2 noi)'], 'Only the joined match has a chat');
+  await page.click('[data-open-matches-list] .open-match-chat-open');
+  await page.waitForSelector('#modal-open-match-chat .open-match-chat-message');
+  const chatText = await page.textContent('#modal-open-match-chat');
+  for (const text of ['În chat: Ana P. (organizator), Ion I.', 'Ana P. · organizator', 'Salut', 'Tu ·', 'Vin']) assert.ok(chatText.includes(text), `chat: ${text}`);
+  assert.equal(await page.evaluate(() => !!document.querySelector('#modal-open-match-chat img') || window.pwned === 2), false, 'Chat text is never HTML');
+  await page.waitForFunction(() => window.calls.some(call => call.name === 'mark_open_match_chat_read'));
+  await page.waitForFunction(() => document.querySelector('[data-open-matches-list] .open-match-chat-open').textContent === '💬 Chat meci');
+  await page.fill('#modal-open-match-chat .open-match-chat-input', '  Aduc mingea  ');
+  await page.press('#modal-open-match-chat .open-match-chat-input', 'Enter');
+  await page.waitForFunction(() => window.calls.some(call => call.name === 'send_open_match_message'));
+  assert.deepEqual(await page.evaluate(() => window.calls.find(call => call.name === 'send_open_match_message').args), {p_match_id: MATCH, p_body: 'Aduc mingea'});
+  assert.equal(await page.$eval('#modal-open-match-chat .open-match-chat-input', node => node.value), '');
+  await page.click('#modal-open-match-chat .open-match-chat-delete');
+  await page.waitForFunction(() => window.calls.some(call => call.name === 'delete_open_match_message'));
+  assert.deepEqual(await page.evaluate(() => window.calls.find(call => call.name === 'delete_open_match_message').args), {p_message_id: 'm2'});
+  await page.click('#modal-open-match-chat .open-match-chat-report');
+  await page.waitForFunction(() => window.calls.some(call => call.name === 'report_open_match_message'));
+  assert.deepEqual(await page.evaluate(() => window.calls.find(call => call.name === 'report_open_match_message').args), {p_message_id: 'm1'});
+  // After the match: read-only, no form.
+  await page.evaluate(({MATCH}) => { window.responses.open_match_chat = {...window.responses.open_match_chat, can_write: false, status: 'finished'};
+   window.SpotivityOpenMatches.openChat({...window.responses.list_open_matches[0], id: MATCH}); }, {MATCH});
+  await page.waitForFunction(() => document.querySelector('#modal-open-match-chat .open-match-chat-form').hidden === true);
+  assert.match(await page.textContent('#modal-open-match-chat .open-match-chat-closed'), /doar citi/);
+  // Not a member: the database refuses and the message is translated.
+  await page.evaluate(() => { window.responses.open_match_chat = new Error('open_match_chat_forbidden private detail'); window.SpotivityOpenMatches.openChat(window.responses.list_open_matches[1]); });
+  await page.waitForFunction(() => document.querySelector('#modal-open-match-chat .open-match-status').textContent.includes('doar pentru organizator'));
+  assert.ok(!(await page.textContent('body')).includes('private detail'));
+  assert.equal(await page.evaluate(() => window.calls.filter(call => call.name === 'open_match_chat').every(call => Object.keys(call.args).join() === 'p_match_id')), true);
+
   // Another account never sees the previous account's dialog.
   await page.evaluate(() => { window.ctx.state.user = {id: 'u2'}; window.dispatchEvent(new Event('spotivity:profile-user')); });
   assert.equal(await page.$eval('#modal-open-matches', node => node.style.display), 'none');
+  assert.equal(await page.$eval('#modal-open-match-chat', node => node.style.display), 'none', 'The chat closes for another account');
   assert.equal(await page.$eval('#modal-open-matches .open-match-body', node => node.childElementCount), 0);
   assert.deepEqual(errors, []);
   // The menu entry exists and opens "Găsește meci".

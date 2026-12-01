@@ -50,7 +50,67 @@ Un singur tip nou în coadă, `open_match`, cu evenimentul în payload:
 - Evenimentele învechite se marchează `skipped` și nu pleacă târziu. Exemple: un marcaj retras înainte de trimitere sau un meci deja încheiat.
 - Intrarea unui jucător nu trimite email: apare în „Meciurile mele”. Așa economisim cele 100 de emailuri pe zi din Resend Free.
 
-## Activare, în această ordine
+## Locuri disponibile, live (01.12.2026, doar site)
+- Cardul arată mare „2 locuri disponibile” / „1 loc disponibil” / „20 de locuri disponibile”, iar dedesubt „8 din 10 jucători”.
+- Lista de pe pagina principală și fereastra „Găsește meci” se recitesc la **10 secunde** cât timp fila e vizibilă. Dacă sunt aceleași meciuri, se schimbă doar numerele: cardul nu se redesenează, iar numărul pulsează scurt când se schimbă. Un meci complet dispare din listă (regula SQL din 054).
+- Dacă o reîmprospătare eșuează, cardurile deja afișate rămân.
+- Fără Realtime: tabelele sunt private (`spotivity_private`), deci nu se expun pe canalul Realtime.
+
+## Chat meci (migrarea 055)
+| Parte | Fișier |
+|---|---|
+| Baza de date: mesaje, citiri, raportări, reguli, email, curățenie | `055_open_match_chat.sql` |
+| Revenire | `rollback/055_revert.sql` |
+| Email „Mesaje noi în chatul meciului” | `functions/_shared/transactional-mail.ts` (evenimentul `chat_message`) |
+| Fereastra de chat, butoanele „💬 Chat meci” | `js/open-matches.js?v=4` |
+| Mesaje raportate în panoul superadminului | `js/admin-open-matches.js?v=2` |
+| Teste | `tests/open-match-chat.test.cjs` (SQL), `tests/open-matches-browser.test.cjs`, `tests/transactional-mail.test.cjs` |
+
+**Cine are acces (impus în SQL):**
+- Doar organizatorul și jucătorii înscriși (`status='joined'`). Cine iese sau e scos pierde accesul imediat. Dacă reintră, revede discuția.
+- Vizitatorii, conturile neconfirmate și ceilalți utilizatori primesc `open_match_chat_forbidden` sau `open_match_sign_in`.
+- Se poate **scrie** doar cât meciul există: deschis, complet sau în desfășurare. După ce se termină sau se anulează (de organizator sau prin anularea rezervării), membrii mai pot **citi** 48 de ore, apoi chatul se închide.
+- Mesajele se șterg definitiv la 30 de zile după meci (`open_match_chat_maintenance`, la 2 minute prin `pg_cron`, dacă extensia e activă).
+
+**Reguli:**
+- Textul se curăță (caractere de control, spații repetate) și are 1–500 de caractere. Se afișează doar cu `textContent`, niciodată ca HTML.
+- Limită: 6 mesaje în 30 de secunde și 300 pe zi pentru fiecare meci și persoană (`open_match_chat_rate_limited`).
+- Autorul își șterge mesajele. Organizatorul poate șterge orice mesaj din meciul lui. Textul se șterge din baza de date, nu doar se ascunde.
+- Orice membru poate raporta mesajul altcuiva (motiv opțional, cel mult 20 de raportări pe zi). Superadminul vede raportările în cardul „Meciuri deschise” și alege „Șterge mesajul” sau „Păstrează”.
+- În chat se afișează doar „Prenume I.”. Fără email sau telefon.
+
+**RPC-uri:**
+| Funcție | Tip | Ce face |
+|---|---|---|
+| `open_match_chat(p_match_id)` | GET | ultimele 100 de mesaje, membrii, `can_write` |
+| `my_open_match_chats()` | GET | chaturile mele și câte mesaje necitite am |
+| `send_open_match_message(p_match_id, p_body)` | POST | trimite mesajul |
+| `mark_open_match_chat_read(p_match_id)` | POST | marchează chatul ca citit |
+| `delete_open_match_message(p_message_id)` | POST | șterge mesajul |
+| `report_open_match_message(p_message_id, p_reason)` | POST | raportează mesajul |
+| `admin_list_open_match_message_reports()` | superadmin | raportările deschise |
+| `admin_resolve_open_match_message_report(p_message_id, p_remove)` | superadmin | decizia |
+
+**Pe site:**
+- „💬 Chat meci (2 noi)” apare pe cardul meciului (doar pentru membri) și în „Meciurile mele”.
+- Fereastra se recitește la 5 secunde cât e deschisă. „Enter” trimite, „Shift+Enter” face rând nou.
+- Chatul se marchează citit doar când a scris altcineva: un singur POST, nu câte unul la fiecare recitire.
+
+**Email (`open_match` → evenimentul `chat_message`):**
+- Pentru fiecare destinatar și meci se trimite cel mult **un email la 30 de minute**, cu **3 minute** întârziere. Emailul arată numele celui care a scris și primele 200 de caractere din mesaj.
+- Nu se trimite dacă între timp destinatarul a citit chatul, a ieșit din meci, meciul s-a terminat sau s-a anulat, ori mesajul a fost șters.
+- Tipul din coadă rămâne `open_match`, deci filtrul din Make nu se schimbă.
+- Funcția `booking-notifications` **v15** trebuie publicată **înainte** de 055. v14 ar refuza evenimentul nou și l-ar reîncerca până se blochează.
+- Emailurile întârziate pleacă atunci când pornește funcția de trimitere. `pg_cron` o pornește la 2 minute. Fără `pg_cron`, pleacă la următorul email obișnuit.
+
+**Aplicare 055, în această ordine:**
+1. Se publică `booking-notifications` v15 (`supabase functions deploy booking-notifications --no-verify-jwt`).
+2. Proba, cu revenire automată la final: se aplică fișierul cu `commit;` înlocuit de `rollback;`.
+3. Aplicarea, din `Desktop\Spotivity\supabase`: `supabase db query --remote --yes -f "../Git/Site/Idee Site/supabase/055_open_match_chat.sql"`.
+4. Se verifică dacă `pg_cron` e activ: `select jobname from cron.job where jobname='spotivity-open-match-chat'`.
+5. Site-ul (`open-matches.js?v=4`, `admin-open-matches.js?v=2`). Până la 055, butonul de chat nu apare: `my_open_match_chats` lipsește, iar lista merge normal.
+
+## Activare 054, în această ordine
 1. **Make**, scenariul 7938404, modulul 11, filtrul „Notificare Spotivity normalizată”: se adaugă un grup SAU identic cu celelalte, cu `{{1.kind}}` egal cu `open_match`. Fără el, Make primește emailul, dar nu îl trimite.
 2. **Supabase:** se aplică `054_open_matches.sql`, întâi ca probă cu `rollback`, apoi de-adevăratelea, din `Desktop\Spotivity\supabase`, cu `supabase db query --remote --yes -f "<cale>"`.
 3. **Funcția `booking-notifications`:** se publică **după** 054. Ordinea inversă ar opri toate emailurile, pentru că funcția veche din baza de date refuză tipul nou.

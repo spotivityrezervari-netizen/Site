@@ -1,4 +1,4 @@
-/* Superadmin review of open-match no-shows (054): contests and bans. SQL authorizes every call. */
+/* Superadmin review of open matches: no-show contests and bans (054), reported chat messages (055). SQL authorizes every call. */
 (() => {
     'use strict';
     const element = (tag, className, text) => {
@@ -24,7 +24,7 @@
         let role = null, request = 0, previousFocus = null;
         const button = element('button', 'card-sport admin-menu-card admin-comun');
         button.id = 'btn-open-match-review'; button.type = 'button'; button.hidden = true; button.style.display = 'none';
-        button.append(element('h2', '', 'Meciuri deschise'), element('span', 'admin-card-detail', 'Contestații și interdicții'));
+        button.append(element('h2', '', 'Meciuri deschise'), element('span', 'admin-card-detail', 'Contestații, interdicții, mesaje raportate'));
         tools.append(button);
         const modal = element('div', 'modal late-cancellation-modal');
         modal.id = 'modal-open-match-review'; modal.style.display = 'none';
@@ -46,10 +46,12 @@
         const list = element('div', 'late-cancellation-list');
         const bansTitle = element('h3', 'late-restriction-heading', 'Jucători cu neprezentări sau ban');
         const bans = element('div', 'late-cancellation-list');
-        panel.append(header, intro, actions, status, list, bansTitle, bans); modal.append(panel); workspace.append(modal);
+        const reportsTitle = element('h3', 'late-restriction-heading', 'Mesaje raportate din chatul meciurilor');
+        const reports = element('div', 'late-cancellation-list');
+        panel.append(header, intro, actions, status, list, bansTitle, bans, reportsTitle, reports); modal.append(panel); workspace.append(modal);
 
         function close(restore = true) {
-            request++; modal.style.display = 'none'; list.replaceChildren(); bans.replaceChildren(); status.textContent = '';
+            request++; modal.style.display = 'none'; list.replaceChildren(); bans.replaceChildren(); reports.replaceChildren(); status.textContent = '';
             window.syncSpotivityModalScroll?.();
             if (restore && previousFocus?.isConnected) previousFocus.focus();
         }
@@ -98,6 +100,25 @@
             card.append(lift);
             return card;
         }
+        function reportCard(item) {
+            const card = element('article', 'late-cancellation-card');
+            card.append(element('h3', '', `${item.author_name} · ${item.author_email || 'cont șters'}`),
+                element('p', 'late-cancellation-contact', `${item.sport} · ${item.court_name} · meciul din ${date(item.starts_at)}`),
+                element('p', 'late-cancellation-contact', `Scris: ${date(item.created_at)} · raportat de ${item.reports} ${item.reports === 1 ? 'persoană' : 'persoane'} (prima dată ${date(item.reported_at)})`),
+                element('blockquote', '', item.deleted ? '(mesajul a fost deja șters)' : `„${item.body}”`));
+            if (item.reasons?.length) card.append(element('p', 'late-cancellation-contact', `Motive: ${item.reasons.join(' · ')}`));
+            const remove = element('button', 'btn-cont', 'Șterge mesajul'); remove.type = 'button';
+            const keep = element('button', 'btn-cont', 'Păstrează (fără problemă)'); keep.type = 'button';
+            const decide = async (value, target) => {
+                if (!confirm(value ? 'Ștergi mesajul? Textul dispare pentru toți participanții.' : 'Păstrezi mesajul și închizi raportarea?')) return;
+                target.disabled = true;
+                try { await call('admin_resolve_open_match_message_report', { p_message_id: item.message_id, p_remove: value }); status.textContent = 'Decizia a fost salvată.'; await load(); }
+                catch { status.textContent = 'Decizia nu a putut fi salvată. Reîncarcă și încearcă din nou.'; target.disabled = false; }
+            };
+            remove.addEventListener('click', () => decide(true, remove)); keep.addEventListener('click', () => decide(false, keep));
+            const row = element('div', 'late-cancellation-actions'); row.append(remove, keep); card.append(row);
+            return card;
+        }
         async function load() {
             if (!role?.isSuper) return;
             const ticket = ++request; refresh.disabled = true; status.textContent = 'Se încarcă…';
@@ -106,6 +127,12 @@
                 if (ticket !== request) return;
                 list.replaceChildren(...(items.length ? items.map(noShowCard) : [element('p', 'late-cancellation-intro', 'Nimic de afișat pentru acest filtru.')]));
                 bans.replaceChildren(...(banned.length ? banned.map(banCard) : [element('p', 'late-cancellation-intro', 'Niciun jucător cu neprezentări.')]));
+                // Chat reports (055) load on their own: the rest of the panel works before 055 is applied.
+                try {
+                    const reported = await call('admin_list_open_match_message_reports', {});
+                    if (ticket !== request) return;
+                    reports.replaceChildren(...(reported.length ? reported.map(reportCard) : [element('p', 'late-cancellation-intro', 'Niciun mesaj raportat.')]));
+                } catch { if (ticket === request) reports.replaceChildren(element('p', 'late-cancellation-intro', 'Mesajele raportate nu au putut fi încărcate.')); }
                 status.textContent = '';
             } catch {
                 if (ticket === request) status.textContent = 'Lista nu a putut fi încărcată. Este necesară sesiunea de superadmin cu verificare în doi pași.';

@@ -392,6 +392,13 @@ test('open match emails: every event renders, escapes input and explains bans', 
   assert.ok(banned.text.includes('până la 20:00, 19 decembrie 2026')); assert.ok(banned.text.includes('Rezervările la terenuri nu sunt afectate.'));
   const permanent = render({ ...base, event: 'no_show', noShowKind: 'organizer_no_show', standing: { ...standing, tier: 2, banned_until: null, permanent: true } });
   assert.ok(permanent.text.includes('interdicție permanentă')); assert.ok(permanent.text.includes('organizat de tine'));
+  const chat = render({ ...base, event: 'chat_message', unreadCount: 1, messagePreview: 'Vin cu <b>mingea</b>' });
+  assert.match(chat.subject, /Mesaj nou de la Ion I./); assert.ok(chat.text.includes('Ion I.: Vin cu <b>mingea</b>'));
+  assert.ok(chat.html.includes('Vin cu &lt;b&gt;mingea&lt;/b&gt;')); assert.ok(!chat.html.includes('<b>mingea</b>'));
+  assert.ok(chat.text.includes('spotivity-action=open-matches')); assert.ok(chat.text.includes('cel mult un email la 30 de minute'));
+  assert.ok(render({ ...base, event: 'chat_message', unreadCount: 3, messagePreview: 'Hai' }).text.includes('Ai 3 mesaje necitite'));
+  for (const broken of [{ event: 'chat_message' }, { event: 'chat_message', unreadCount: 0, messagePreview: 'x' }, { event: 'chat_message', unreadCount: 1, messagePreview: '  ' }])
+    assert.throws(() => render({ ...base, ...broken }), TypeError);
   for (const broken of [{ event: 'other' }, { startTime: '25:00' }, { pricePerPlayer: -1 }, { playersTotal: 1 }, { event: 'no_show' }, { event: 'no_show', noShowKind: 'no_show', standing: { ...standing, limit: 5 } }])
     assert.throws(() => render({ ...base, event: 'match_full', ...broken }), TypeError);
 });

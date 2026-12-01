@@ -31,7 +31,11 @@
         open_match_not_joined: 'Acțiunea nu mai este disponibilă. Lista a fost reîncărcată.',
         open_match_not_found: 'Meciul nu mai este disponibil.',
         open_match_contest_text: 'Scrie o explicație de 10–500 de caractere.',
-        open_match_contest_unavailable: 'Contestația nu mai poate fi trimisă.'
+        open_match_contest_unavailable: 'Contestația nu mai poate fi trimisă.',
+        open_match_chat_forbidden: 'Chatul este doar pentru organizator și jucătorii înscriși în meci.',
+        open_match_chat_closed: 'Chatul este închis: meciul s-a încheiat sau a fost anulat.',
+        open_match_chat_text: 'Scrie un mesaj de 1–500 de caractere.',
+        open_match_chat_rate_limited: 'Trimiți prea repede. Așteaptă câteva secunde.'
     };
     const errorText = error => {
         const key = Object.keys(ERRORS).find(code => String(error?.message || '').includes(code));
@@ -49,6 +53,16 @@
     const PRIMARY = BTN + 'background:#16a34a;', SECONDARY = BTN + 'background:#374151;', DANGER = BTN + 'background:#b91c1c;', WARN = BTN + 'background:#b45309;';
     const CARD = 'background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:14px;color:#fff;';
     const money = value => `${new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 2 }).format(Number(value) || 0)} lei`;
+    // "1 loc disponibil", "2 locuri disponibile", "20 de locuri disponibile" (Romanian adds "de" from 20).
+    const seats = value => {
+        const n = Math.max(0, Number(value) || 0);
+        if (!n) return 'Complet';
+        if (n === 1) return '1 loc disponibil';
+        return `${n}${n % 100 === 0 || n % 100 >= 20 ? ' de' : ''} locuri disponibile`;
+    };
+    const SEATS = 'align-self:flex-start;background:#14532d;color:#bbf7d0;border-radius:8px;padding:3px 10px;font-weight:700;font-size:1.05em;';
+    // Live count: the visible lists are re-read this often while the tab is visible.
+    const LIVE_MS = 10000;
     const dayLabel = iso => {
         const date = new Date(iso);
         return Number.isFinite(date.getTime())
@@ -68,7 +82,7 @@
         const { db, state } = context;
         let mounted = false, listRequest = 0, mineRequest = 0, timer = null, lastList = [];
         // Read-only RPCs (stable in SQL) go as GET: browsing never sends a write request.
-        const READS = new Set(['list_open_matches', 'get_open_match', 'my_open_matches', 'my_open_match_standing']);
+        const READS = new Set(['list_open_matches', 'get_open_match', 'my_open_matches', 'my_open_match_standing', 'open_match_chat', 'my_open_match_chats']);
         const rpc = async (name, args = {}) => {
             // supabase-js sends a GET argument of null as the text "null" (?p_city=null),
             // which matched no city and emptied the list. Missing arguments use the SQL default.
@@ -198,7 +212,7 @@
             const players = match.players_present + match.joined;
             const info = el('div', 'open-match-info', null, CARD + 'display:flex;flex-direction:column;gap:4px;');
             info.append(el('span', '', `${when(match)} (${match.start_time}–${match.end_time})`, 'color:#d8b66a;font-weight:600;'),
-                el('span', '', `${players} din ${match.players_total} jucători · ${match.spots_left ? `mai ${match.spots_left === 1 ? 'trebuie 1 jucător' : `trebuie ${match.spots_left} jucători`}` : 'complet'}`),
+                el('span', '', `${players} din ${match.players_total} jucători · ${seats(match.spots_left)}`),
                 el('span', '', `≈ ${money(match.price_per_player)} de persoană (se plătește la teren)`),
                 el('span', '', `${LEVEL[match.level] || LEVEL.any} · organizator: ${match.organizer_name}`, 'opacity:.85;'));
             if (match.note) info.append(el('p', '', `„${match.note}”`, 'margin:2px 0 0;font-style:italic;opacity:.9;overflow-wrap:anywhere;'));
@@ -241,7 +255,7 @@
         // City and sport are filtered here with the same normalization as the court catalog
         // (trimmed, no trailing dot), so a match is never hidden by a spelling difference.
         async function fetchMatches(sport) {
-            const data = await rpc('list_open_matches', { p_limit: 100 });
+            const [data] = await Promise.all([rpc('list_open_matches', { p_limit: 100 }), loadChatUnread()]);
             const city = selectedCity(), wanted = sport ? sportKey(sport) : '';
             const list = (Array.isArray(data) ? data : []).filter(match => (!city || cityKey(match.city) === city) && (!wanted || sportKey(match.sport) === wanted));
             await loadVenues(list);
@@ -249,6 +263,7 @@
         }
         function card(match) {
             const node = el('article', 'open-match-card', null, CARD + 'min-width:260px;max-width:320px;flex:0 0 auto;display:flex;flex-direction:column;gap:6px;scroll-snap-align:start;');
+            Object.assign(node.dataset, { matchId: String(match.id), spots: String(match.spots_left), owner: String(Boolean(match.is_organizer)), mine: String(match.my_status || '') });
             const players = match.players_present + match.joined;
             const image = photo(match, 640, 'width:calc(100% + 28px);margin:-14px -14px 4px;height:150px;object-fit:cover;border-radius:12px 12px 0 0;display:block;cursor:pointer;');
             if (image) { image.addEventListener('click', () => openDetails(match)); node.append(image); }
@@ -258,7 +273,8 @@
                 el('span', 'open-match-when', when(match), 'color:#d8b66a;font-weight:600;'),
                 el('span', 'open-match-place', place(match)),
                 el('span', 'open-match-city', match.city, 'opacity:.8;'),
-                el('span', 'open-match-players', `${players} din ${match.players_total} jucători · mai ${match.spots_left === 1 ? 'trebuie 1 jucător' : `trebuie ${match.spots_left} jucători`}`),
+                el('span', 'open-match-spots', seats(match.spots_left), SEATS),
+                el('span', 'open-match-players', `${players} din ${match.players_total} jucători`),
                 el('span', 'open-match-price', `≈ ${money(match.price_per_player)} de persoană (se plătește la teren)`),
                 el('span', 'open-match-level', `${LEVEL[match.level] || LEVEL.any} · organizator: ${match.organizer_name}`, 'opacity:.85;font-size:.92em;')
             );
@@ -273,6 +289,7 @@
                 join.addEventListener('click', () => joinMatch(match, join, status));
                 actions.append(join);
             }
+            if (isMember(match)) actions.append(chatButton(match));
             const details = button('Detalii teren', 'open-match-details', SECONDARY);
             details.setAttribute('aria-label', `Detalii teren: ${place(match)}`);
             details.addEventListener('click', () => openDetails(match));
@@ -281,6 +298,25 @@
             if (map) actions.append(map);
             node.append(actions, status);
             return node;
+        }
+        // Live count: when the same matches are still listed, only the numbers change in place
+        // (no flicker, an open message or focus stays); otherwise the list is redrawn.
+        function syncCards(container, list, make) {
+            const nodes = [...container.children].filter(node => node.classList.contains('open-match-card'));
+            const same = nodes.length > 0 && nodes.length === list.length && nodes.every((node, index) => node.dataset.matchId === String(list[index].id)
+                && node.dataset.owner === String(Boolean(list[index].is_organizer)) && node.dataset.mine === String(list[index].my_status || ''));
+            if (!same) { container.replaceChildren(...list.map(make)); return; }
+            nodes.forEach((node, index) => {
+                const match = list[index];
+                const chat = node.querySelector('.open-match-chat-open');
+                if (chat) chat.textContent = chatLabel(match.id);
+                if (node.dataset.spots === String(match.spots_left)) return;
+                node.dataset.spots = String(match.spots_left);
+                const spot = node.querySelector('.open-match-spots');
+                spot.textContent = seats(match.spots_left);
+                node.querySelector('.open-match-players').textContent = `${match.players_present + match.joined} din ${match.players_total} jucători`;
+                spot.animate?.([{ transform: 'scale(1.18)', background: '#ca8a04' }, { transform: 'scale(1)' }], { duration: 900, easing: 'ease-out' });
+            });
         }
         async function joinMatch(match, target, status) {
             if (!state.user) { status.style.color = '#fbbf24'; status.textContent = 'Intră în cont ca să participi.'; closeAll(); askLogin(); return; }
@@ -302,11 +338,13 @@
                 const list = await fetchMatches(document.getElementById('open-matches-sport')?.value || '');
                 if (ticket !== listRequest) return;
                 lastList = list;
-                strip.replaceChildren(...lastList.map(card));
+                syncCards(strip, lastList, card);
                 empty.hidden = lastList.length > 0;
                 empty.textContent = EMPTY;
             } catch {
                 if (ticket !== listRequest) return;
+                // A failed background refresh keeps the cards already shown.
+                if (strip.querySelector('.open-match-card')) return;
                 strip.replaceChildren(); empty.hidden = false; empty.textContent = FAILED;
             } finally { if (ticket === listRequest) strip.setAttribute('aria-busy', 'false'); }
         }
@@ -321,10 +359,10 @@
             try {
                 const matches = await fetchMatches(findSport?.value || '');
                 if (ticket !== findRequest) return;
-                list.replaceChildren(...(matches.length ? matches.map(match => { const node = card(match); node.style.maxWidth = 'none'; node.style.minWidth = '0'; return node; })
-                    : [el('p', '', EMPTY, 'margin:0;opacity:.85;')]));
+                if (matches.length) syncCards(list, matches, match => { const node = card(match); node.style.maxWidth = 'none'; node.style.minWidth = '0'; return node; });
+                else list.replaceChildren(el('p', '', EMPTY, 'margin:0;opacity:.85;'));
             } catch {
-                if (ticket === findRequest) list.replaceChildren(el('p', '', FAILED, 'margin:0;color:#f87171;'));
+                if (ticket === findRequest && !list.querySelector('.open-match-card')) list.replaceChildren(el('p', '', FAILED, 'margin:0;color:#f87171;'));
             } finally { if (ticket === findRequest) list.setAttribute('aria-busy', 'false'); }
         }
         function openFind() {
@@ -359,7 +397,12 @@
         }
         function schedule() {
             clearInterval(timer); timer = null;
-            if (!document.hidden && section()) timer = setInterval(() => { if (!document.hidden) void loadList(); }, 60000);
+            if (document.hidden) return;
+            timer = setInterval(() => {
+                if (document.hidden) return;
+                if (section()) void loadList();
+                if (document.getElementById('modal-open-matches-find')?.spotivityDialog?.isOpen()) void loadFind();
+            }, LIVE_MS);
         }
 
         // ---------------------------------------------------------- create ("Caută jucători")
@@ -408,6 +451,131 @@
             });
             view.body.append(form);
             view.open(); present.focus();
+        }
+
+        // ---------------------------------------------------------- chat (055)
+        // Only the organizer and the players still in the match; the database decides
+        // (open_match_chat*). Messages are re-read every 5 seconds while the chat is open.
+        const CHAT_MS = 5000;
+        let chatTimer = null, chatRequest = 0, chatUnread = new Map();
+        const isMember = match => Boolean(match.is_organizer || match.my_status === 'joined');
+        async function loadChatUnread() {
+            if (!state.user) { chatUnread = new Map(); return chatUnread; }
+            try { chatUnread = new Map((await rpc('my_open_match_chats') || []).map(item => [item.match_id, item])); }
+            catch { /* the previous counts stay */ }
+            return chatUnread;
+        }
+        function chatLabel(matchId) {
+            const count = chatUnread.get(matchId)?.unread || 0;
+            return count ? `💬 Chat meci (${count > 99 ? '99+' : count} ${count === 1 ? 'nou' : 'noi'})` : '💬 Chat meci';
+        }
+        function chatButton(match) {
+            const node = button(chatLabel(match.id), 'open-match-chat-open', BTN + 'background:#7c3aed;');
+            node.dataset.chatMatch = match.id;
+            node.addEventListener('click', () => openChat(match));
+            return node;
+        }
+        const clock = iso => {
+            const date = new Date(iso);
+            if (!Number.isFinite(date.getTime())) return '';
+            const sameDay = date.toDateString() === new Date().toDateString();
+            return new Intl.DateTimeFormat('ro-RO', sameDay ? { timeStyle: 'short', timeZone: 'Europe/Bucharest' } : { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Bucharest' }).format(date);
+        };
+        function messageRow(message, view, refresh) {
+            const row = el('li', 'open-match-chat-message', null, `display:flex;flex-direction:column;gap:2px;max-width:85%;padding:8px 10px;border-radius:10px;${message.is_me ? 'align-self:flex-end;background:#14532d;' : 'align-self:flex-start;background:rgba(255,255,255,.08);'}`);
+            row.dataset.messageId = message.id;
+            const meta = el('span', 'open-match-chat-meta', `${message.is_me ? 'Tu' : message.author_name}${message.is_organizer ? ' · organizator' : ''} · ${clock(message.created_at)}`, 'font-size:.78em;opacity:.75;');
+            const text = message.deleted ? el('span', 'open-match-chat-text', 'Mesaj șters', 'font-style:italic;opacity:.65;')
+                : el('span', 'open-match-chat-text', message.body, 'white-space:pre-wrap;overflow-wrap:anywhere;');
+            row.append(meta, text);
+            const tools = el('span', '', null, 'display:flex;gap:10px;font-size:.78em;');
+            const LINK = 'background:none;border:none;padding:0;color:#cbd5e1;text-decoration:underline;cursor:pointer;font:inherit;';
+            if (message.can_delete) {
+                const remove = button('Șterge', 'open-match-chat-delete', LINK);
+                remove.addEventListener('click', async () => {
+                    if (!confirm('Ștergi mesajul? Textul dispare pentru toți.')) return;
+                    if (await act(remove, view.status, () => rpc('delete_open_match_message', { p_message_id: message.id }), 'Mesajul a fost șters.')) await refresh(true);
+                });
+                tools.append(remove);
+            }
+            if (message.can_report) {
+                const report = button('Raportează', 'open-match-chat-report', LINK);
+                report.addEventListener('click', async () => {
+                    const reason = prompt('De ce raportezi mesajul? (opțional, cel mult 300 de caractere)', '');
+                    if (reason === null) return;
+                    if (await act(report, view.status, () => rpc('report_open_match_message', { p_message_id: message.id, p_reason: reason.trim().slice(0, 300) || null }), 'Mulțumim! Echipa Spotivity verifică mesajul.')) await refresh(true);
+                });
+                tools.append(report);
+            }
+            if (tools.childElementCount) row.append(tools);
+            return row;
+        }
+        function openChat(match) {
+            if (!state.user) { askLogin(); return; }
+            const view = dialog('modal-open-match-chat', 'Chat meci');
+            const owner = state.user.id, ticket = ++chatRequest;
+            let signature = '', lastRead = '';
+            const members = el('p', 'open-match-chat-members', '', 'margin:0;font-size:.88em;opacity:.85;');
+            const list = el('ul', 'open-match-chat-list', null, 'list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:220px;max-height:45vh;overflow-y:auto;background:rgba(0,0,0,.25);border-radius:12px;');
+            list.setAttribute('aria-live', 'polite'); list.setAttribute('aria-label', 'Mesaje');
+            const form = el('form', 'open-match-chat-form', null, 'display:flex;flex-direction:column;gap:6px;');
+            const input = el('textarea', 'open-match-chat-input', null, 'padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font:inherit;min-height:60px;resize:vertical;');
+            input.maxLength = 500; input.placeholder = 'Scrie un mesaj… (Enter trimite, Shift+Enter rând nou)'; input.setAttribute('aria-label', 'Mesaj');
+            const row = el('div', '', null, 'display:flex;gap:8px;align-items:center;justify-content:space-between;');
+            const counter = el('span', '', '0/500', 'font-size:.8em;opacity:.7;');
+            const send = button('Trimite', 'open-match-chat-send', PRIMARY); send.type = 'submit';
+            row.append(counter, send); form.append(input, row);
+            const closedNote = el('p', 'open-match-chat-closed', '', 'margin:0;color:#fbbf24;'); closedNote.hidden = true;
+            const privacy = el('p', '', 'Chatul e doar pentru organizator și jucătorii înscriși. Nu scrie date personale (telefon, adresă). Mesajele se șterg la 30 de zile după meci.', 'margin:0;font-size:.8em;opacity:.7;');
+            view.body.replaceChildren(el('p', '', `${SPORT_ICON[match.sport] || '🏅'} ${match.sport} · ${when(match)} · ${place(match)}`, 'margin:0;color:#d8b66a;font-weight:600;'),
+                members, list, closedNote, form, privacy);
+            input.addEventListener('input', () => { counter.textContent = `${input.value.length}/500`; });
+            input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); } });
+            const stale = () => ticket !== chatRequest || state.user?.id !== owner;
+            const stop = () => { clearInterval(chatTimer); chatTimer = null; };
+            async function refresh(force = false) {
+                if (stale()) return;
+                if (!view.isOpen()) { stop(); return; }
+                try {
+                    const data = await rpc('open_match_chat', { p_match_id: match.id });
+                    if (stale()) return;
+                    members.textContent = `În chat: ${(data.members || []).map((name, index) => index === 0 ? `${name} (organizator)` : name).join(', ')}`;
+                    closedNote.hidden = data.can_write; closedNote.textContent = data.can_write ? '' : 'Meciul s-a încheiat sau a fost anulat: chatul se poate doar citi, încă 48 de ore.';
+                    form.hidden = !data.can_write;
+                    const next = JSON.stringify(data.messages.map(item => [item.id, item.deleted, item.can_delete, item.can_report]));
+                    if (force || next !== signature) {
+                        const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+                        signature = next;
+                        list.replaceChildren(...(data.messages.length ? data.messages.map(item => messageRow(item, view, refresh))
+                            : [el('li', '', 'Încă nu sunt mesaje. Salută echipa și stabiliți detaliile (echipament, sosire).', 'opacity:.75;align-self:center;text-align:center;')]));
+                        if (atBottom || force) list.scrollTop = list.scrollHeight;
+                    }
+                    // Mark as read only when someone else wrote after the last mark (one POST, not one per poll).
+                    const newest = [...data.messages].reverse().find(item => !item.is_me)?.created_at || '';
+                    if (newest && !document.hidden && newest > (lastRead || data.last_read_at || '')) {
+                        lastRead = newest;
+                        await rpc('mark_open_match_chat_read', { p_match_id: match.id }).catch(() => {});
+                        const info = chatUnread.get(match.id); if (info) info.unread = 0;
+                        document.querySelectorAll(`.open-match-chat-open[data-chat-match="${CSS.escape(String(match.id))}"]`).forEach(node => { node.textContent = chatLabel(match.id); });
+                    }
+                } catch (error) {
+                    if (stale()) return;
+                    view.status.style.color = '#f87171'; view.status.textContent = errorText(error);
+                    if (/open_match_chat_(forbidden|closed)|open_match_sign_in/.test(String(error?.message || ''))) { form.hidden = true; stop(); }
+                }
+            }
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                const text = input.value.trim();
+                if (!text) { input.focus(); return; }
+                const sent = await act(send, view.status, () => rpc('send_open_match_message', { p_match_id: match.id, p_body: text }), '');
+                if (sent) { input.value = ''; counter.textContent = '0/500'; view.status.textContent = ''; await refresh(true); input.focus(); }
+            });
+            stop();
+            view.open();
+            input.focus();
+            void refresh(true);
+            chatTimer = setInterval(() => { if (!document.hidden) void refresh(); }, CHAT_MS);
         }
 
         // ---------------------------------------------------------- "Meciurile mele"
@@ -462,6 +630,7 @@
         function organizedCard(match, view, reload) {
             const node = el('article', 'open-match-mine', null, CARD + 'display:flex;flex-direction:column;gap:8px;');
             node.append(matchHeader(match));
+            if (chatUnread.has(match.id)) node.append(chatButton(match));
             const live = match.status === 'open' || match.status === 'full';
             const list = el('ul', '', null, 'list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;');
             const players = match.players.filter(player => player.status === 'joined' || player.absent);
@@ -510,6 +679,7 @@
         function joinedCard(match, view, reload) {
             const node = el('article', 'open-match-mine', null, CARD + 'display:flex;flex-direction:column;gap:8px;');
             node.append(matchHeader(match), el('span', '', `Organizator: ${match.organizer_name}`));
+            if (match.my_status === 'joined' && chatUnread.has(match.id)) node.append(chatButton(match));
             if (match.players.length) node.append(el('span', '', `Jucători înscriși: ${match.players.join(', ')}`, 'opacity:.9;'));
             const mine = { joined: 'Ești înscris', left: 'Ai ieșit din meci', removed: 'Organizatorul te-a scos din meci (fără penalizare)' }[match.my_status];
             if (mine) node.append(el('span', '', mine, `color:${match.my_status === 'joined' ? '#4ade80' : '#fbbf24'};font-weight:600;`));
@@ -566,7 +736,7 @@
             const reload = async () => {
                 const ticket = ++mineRequest;
                 try {
-                    const [mine, standing] = await Promise.all([rpc('my_open_matches'), rpc('my_open_match_standing')]);
+                    const [mine, standing] = await Promise.all([rpc('my_open_matches'), rpc('my_open_match_standing'), loadChatUnread()]);
                     if (ticket !== mineRequest || state.user?.id !== owner) return;
                     await loadVenues([...mine.organized, ...mine.joined]);
                     if (ticket !== mineRequest || state.user?.id !== owner) return;
@@ -595,10 +765,11 @@
                 sport?.addEventListener('change', () => void loadList());
                 document.getElementById('btn-open-matches-mine')?.addEventListener('click', () => void openMine());
                 document.getElementById('filtru-oras-global')?.addEventListener('change', () => void loadList());
-                document.addEventListener('visibilitychange', () => { schedule(); if (!document.hidden) void loadList(); });
                 window.addEventListener('spotivity:profile-user', () => void loadList());
-                void loadList(); schedule();
+                void loadList();
             }
+            document.addEventListener('visibilitychange', () => { schedule(); if (!document.hidden) refreshAll(); });
+            schedule();
             document.querySelectorAll('[data-open-matches-find]').forEach(target => target.addEventListener('click', () => openFind()));
             document.getElementById('btn-meciurile-mele')?.addEventListener('click', () => {
                 const profile = document.getElementById('modal-profil'); if (profile) profile.style.display = 'none';
@@ -609,7 +780,8 @@
             window.addEventListener('spotivity:profile-user', () => {
                 if ((state.user?.id || null) === identity) return;
                 identity = state.user?.id || null; mineRequest++;
-                for (const id of ['modal-open-matches', 'modal-open-match-create', 'modal-open-match-details']) {
+                chatUnread = new Map(); chatRequest++; clearInterval(chatTimer); chatTimer = null;
+                for (const id of ['modal-open-matches', 'modal-open-match-create', 'modal-open-match-details', 'modal-open-match-chat']) {
                     const view = document.getElementById(id)?.spotivityDialog;
                     if (view) { view.body.replaceChildren(); view.close(); }
                 }
@@ -618,7 +790,7 @@
             });
         }
         window.openSpotivityOpenMatches = openMine;
-        window.SpotivityOpenMatches = { openCreate, openMine, openFind, reload: loadList };
-        return { mount, openMine, openCreate, openFind, reload: loadList };
+        window.SpotivityOpenMatches = { openCreate, openMine, openFind, openChat, reload: loadList };
+        return { mount, openMine, openCreate, openFind, openChat, reload: loadList };
     };
 })();

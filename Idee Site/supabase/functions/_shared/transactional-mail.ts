@@ -15,13 +15,15 @@ export type BookingMailDetails = {
   mapsURL?: string; cancellationDeadlineISO?: string; paymentMethods?: 'cash_card' | 'at_location';
 };
 export type ChatMailDetails = { courtName: string; customerName: string; preview: string; baseName?: string; messageID?: string };
-export type OpenMatchEvent = 'match_full' | 'player_left' | 'match_cancelled' | 'player_removed' | 'no_show';
+export type OpenMatchEvent = 'match_full' | 'player_left' | 'match_cancelled' | 'player_removed' | 'no_show' | 'chat_message';
 export type OpenMatchStanding = { strikes: number; limit: number; tier: number; banned_until: string | null; permanent: boolean };
 /** Server snapshot of an open match ("Caută jucători"); never contains contact details. */
 export type OpenMatchMailDetails = {
   id: string; event: OpenMatchEvent; sport: string; courtName: string; baseName: string; city: string; mapsURL?: string;
   dayISO: string; startTime: string; endTime: string; pricePerPlayer: number; playersTotal: number; spotsLeft: number;
   playerName?: string; noShowKind?: 'no_show' | 'late_leave' | 'organizer_no_show' | null; standing?: OpenMatchStanding | null;
+  /** chat_message (055): unread messages for this recipient and the text of the message that triggered the email. */
+  unreadCount?: number; messagePreview?: string;
 };
 type CommonInput = { recipient: MailRecipient; siteURL?: string };
 export type TransactionalMailInput = CommonInput & (
@@ -147,7 +149,7 @@ function paragraph(value: string): string { return `<p style="margin:0 0 15px;fo
 function note(value: string): string { return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0"><tr><td style="padding:16px;background:#f5f3eb;border-left:3px solid #d8b66a;border-radius:6px;font-size:13px;line-height:1.7;color:#44513e;overflow-wrap:anywhere;word-break:break-word">${escapeHTML(value)}</td></tr></table>`; }
 
 export const OPEN_MATCH_BAN_RULE = 'La 3 neprezentări în 6 luni nu mai poți intra în meciuri deschise timp de 14 zile. După aceea, încă 3 neprezentări duc la interdicție permanentă la meciurile deschise.';
-const OPEN_MATCH_EVENTS: readonly OpenMatchEvent[] = ['match_full', 'player_left', 'match_cancelled', 'player_removed', 'no_show'];
+const OPEN_MATCH_EVENTS: readonly OpenMatchEvent[] = ['match_full', 'player_left', 'match_cancelled', 'player_removed', 'no_show', 'chat_message'];
 function openMatchMail(match: OpenMatchMailDetails, siteURL: string) {
   const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   const count = (value: unknown, min: number, max: number) => Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
@@ -156,6 +158,7 @@ function openMatchMail(match: OpenMatchMailDetails, siteURL: string) {
   const standing = match.standing;
   if (match.event === 'no_show' && (!standing || !count(standing.strikes, 0, 1000) || standing.limit !== 3 || !count(standing.tier, 0, 2) || typeof standing.permanent !== 'boolean'
     || (standing.banned_until !== null && !Number.isFinite(Date.parse(standing.banned_until))) || !['no_show', 'late_leave', 'organizer_no_show'].includes(match.noShowKind as string))) throw new TypeError('Invalid open match standing');
+  if (match.event === 'chat_message' && (!count(match.unreadCount, 1, 99) || typeof match.messagePreview !== 'string' || !line(match.messagePreview))) throw new TypeError('Invalid open match chat details');
   const player = line(match.playerName) || 'Un jucător';
   const court = line(match.courtName), place = line(match.baseName) || court;
   const mapsURL = mapsLink(match.mapsURL);
@@ -193,6 +196,16 @@ function openMatchMail(match: OpenMatchMailDetails, siteURL: string) {
       actions = [{ label: 'Caută alt meci', href: view }];
       after = 'Nu ești penalizat. Poți intra oricând în alte meciuri deschise.';
       break;
+    case 'chat_message': {
+      const unread = match.unreadCount!;
+      title = 'Mesaje noi în chatul meciului'; subject = `Mesaj nou de la ${player}: ${court} · ${BRAND}`;
+      introduction = unread === 1 ? `${player} ți-a scris în chatul meciului de mai jos.`
+        : `Ai ${unread} mesaje necitite în chatul meciului de mai jos. Ultimul îți arată cum continuă discuția.`;
+      rows.unshift({ label: 'Mesaj', value: `${player}: ${line(match.messagePreview).slice(0, 200)}` });
+      actions = [{ label: 'Deschide chatul', href: view }];
+      after = 'Chatul este doar pentru organizator și jucătorii înscriși. Primești cel mult un email la 30 de minute pentru același meci.';
+      break;
+    }
     case 'no_show': {
       const kind = match.noShowKind;
       title = 'Neprezentare înregistrată la un meci deschis'; subject = `Neprezentare la meci: ${court} · ${BRAND}`;
