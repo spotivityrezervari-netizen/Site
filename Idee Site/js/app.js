@@ -37,6 +37,9 @@
         services.courts.mount();
         services.chat.mount();
         services.auth.watchIdentity();
+        // Open matches (054): home list, "Caută jucători" and "Meciurile mele".
+        services.openMatches = modules.openMatches?.(context);
+        services.openMatches?.mount();
         services.emailLinks = modules.emailLinks(context);
         services.emailLinks.mount();
         window.spotivityPublicReady = true;

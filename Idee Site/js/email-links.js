@@ -4,7 +4,7 @@
     'use strict';
     const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
     const messageID = value => typeof value === 'string' && (UUID.test(value) || /^[1-9]\d{0,19}$/.test(value));
-    const supported = new Set(['reservation', 'chat', 'admin', 'account']);
+    const supported = new Set(['reservation', 'chat', 'admin', 'account', 'open-matches']);
     const oauthIntentKey = 'spotivity.email-link.oauth';
     let request = null;
     function validRequest(value) {
@@ -165,6 +165,7 @@
             const current = () => generation === captured && state.user?.id === owner && request === link;
             try {
                 if (link.action === 'account') { request = null; await window.openSpotivityProfile?.(); return; }
+                if (link.action === 'open-matches') { request = null; await window.openSpotivityOpenMatches?.(); return; }
                 if (link.action === 'admin' && !link.booking) {
                     if (!await window.refreshSpotivityAdminAccess?.({ force: true }) || !current()) throw new Error('forbidden');
                     if (document.body.classList.contains('base-admin-owner')) await window.openSpotivityOwnerHomeAction('administration');

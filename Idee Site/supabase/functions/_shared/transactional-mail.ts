@@ -15,6 +15,14 @@ export type BookingMailDetails = {
   mapsURL?: string; cancellationDeadlineISO?: string; paymentMethods?: 'cash_card' | 'at_location';
 };
 export type ChatMailDetails = { courtName: string; customerName: string; preview: string; baseName?: string; messageID?: string };
+export type OpenMatchEvent = 'match_full' | 'player_left' | 'match_cancelled' | 'player_removed' | 'no_show';
+export type OpenMatchStanding = { strikes: number; limit: number; tier: number; banned_until: string | null; permanent: boolean };
+/** Server snapshot of an open match ("Caută jucători"); never contains contact details. */
+export type OpenMatchMailDetails = {
+  id: string; event: OpenMatchEvent; sport: string; courtName: string; baseName: string; city: string; mapsURL?: string;
+  dayISO: string; startTime: string; endTime: string; pricePerPlayer: number; playersTotal: number; spotsLeft: number;
+  playerName?: string; noShowKind?: 'no_show' | 'late_leave' | 'organizer_no_show' | null; standing?: OpenMatchStanding | null;
+};
 type CommonInput = { recipient: MailRecipient; siteURL?: string };
 export type TransactionalMailInput = CommonInput & (
   | { kind: 'booking_created_client'; booking: BookingMailDetails; cancellationURL: string }
@@ -23,6 +31,7 @@ export type TransactionalMailInput = CommonInput & (
   | { kind: 'booking_created_owner' | 'booking_cancelled_owner'; booking: BookingMailDetails; cancellationURL?: never }
   | { kind: 'chat_owner' | 'chat_client'; chat: ChatMailDetails; cancellationURL?: never }
   | { kind: 'account_welcome'; firstName?: string; cancellationURL?: never }
+  | { kind: 'open_match'; openMatch: OpenMatchMailDetails; cancellationURL?: never }
 );
 export type RenderedTransactionalMail = { to: MailRecipient; subject: string; html: string; text: string };
 type Row = { label: string; value: string; href?: string };
@@ -137,6 +146,71 @@ function section(title: string): string { return `<h2 style="margin:26px 0 8px;f
 function paragraph(value: string): string { return `<p style="margin:0 0 15px;font-size:14px;line-height:1.75;color:#304936;overflow-wrap:anywhere;word-break:break-word">${escapeHTML(value)}</p>`; }
 function note(value: string): string { return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0"><tr><td style="padding:16px;background:#f5f3eb;border-left:3px solid #d8b66a;border-radius:6px;font-size:13px;line-height:1.7;color:#44513e;overflow-wrap:anywhere;word-break:break-word">${escapeHTML(value)}</td></tr></table>`; }
 
+export const OPEN_MATCH_BAN_RULE = 'La 3 neprezentări în 6 luni nu mai poți intra în meciuri deschise timp de 14 zile. După aceea, încă 3 neprezentări duc la interdicție permanentă la meciurile deschise.';
+const OPEN_MATCH_EVENTS: readonly OpenMatchEvent[] = ['match_full', 'player_left', 'match_cancelled', 'player_removed', 'no_show'];
+function openMatchMail(match: OpenMatchMailDetails, siteURL: string) {
+  const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  const count = (value: unknown, min: number, max: number) => Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
+  if (!match || typeof match !== 'object' || !OPEN_MATCH_EVENTS.includes(match.event) || !clock.test(match.startTime) || !clock.test(match.endTime)
+    || !Number.isFinite(match.pricePerPlayer) || match.pricePerPlayer < 0 || !count(match.playersTotal, 2, 30) || !count(match.spotsLeft, 0, 30)) throw new TypeError('Invalid open match details');
+  const standing = match.standing;
+  if (match.event === 'no_show' && (!standing || !count(standing.strikes, 0, 1000) || standing.limit !== 3 || !count(standing.tier, 0, 2) || typeof standing.permanent !== 'boolean'
+    || (standing.banned_until !== null && !Number.isFinite(Date.parse(standing.banned_until))) || !['no_show', 'late_leave', 'organizer_no_show'].includes(match.noShowKind as string))) throw new TypeError('Invalid open match standing');
+  const player = line(match.playerName) || 'Un jucător';
+  const court = line(match.courtName), place = line(match.baseName) || court;
+  const mapsURL = mapsLink(match.mapsURL);
+  const money = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 2 }).format(match.pricePerPlayer) + ' lei';
+  const rows: Row[] = [
+    { label: 'Locație', value: mapsURL ? 'Vezi terenul în Google Maps' : '—', href: mapsURL },
+    { label: 'Baza sportivă', value: line(match.baseName) }, { label: 'Teren', value: court },
+    { label: 'Sport', value: line(match.sport) }, { label: 'Oraș', value: line(match.city) },
+    { label: 'Data', value: romanianDay(match.dayISO) }, { label: 'Interval orar', value: `${match.startTime} – ${match.endTime}` },
+    { label: 'Preț pe jucător', value: `${money} (se plătește la teren)` },
+  ];
+  const view = appAction(siteURL, 'open-matches');
+  let subject = '', title = '', introduction = '', after = '';
+  let actions: Action[] = [{ label: 'Vezi meciurile mele', href: view }];
+  const notes: string[] = [];
+  switch (match.event) {
+    case 'match_full':
+      title = 'Meciul tău este complet'; subject = `Meci complet: ${court} · ${BRAND}`;
+      introduction = `${player} a ocupat ultimul loc liber. Echipa pentru meciul de mai jos este completă.`;
+      break;
+    case 'player_left':
+      title = 'Un jucător a ieșit din meciul tău'; subject = `Un loc s-a eliberat: ${court} · ${BRAND}`;
+      introduction = `${player} a ieșit din meci. Locul este din nou disponibil pentru alți jucători.`;
+      rows.push({ label: 'Locuri libere', value: String(match.spotsLeft) });
+      break;
+    case 'match_cancelled':
+      title = 'Meciul a fost anulat'; subject = `Meci anulat: ${court} · ${BRAND}`;
+      introduction = `Meciul la care te-ai înscris la ${place} a fost anulat de organizator sau rezervarea terenului a fost anulată. Nu mai trebuie să mergi la teren.`;
+      actions = [{ label: 'Caută alt meci', href: view }];
+      after = 'Anularea nu îți afectează contul. Te așteptăm la alt meci!';
+      break;
+    case 'player_removed':
+      title = 'Nu mai faci parte din meci'; subject = `Modificare meci: ${court} · ${BRAND}`;
+      introduction = `Organizatorul a refăcut lista de jucători pentru meciul de mai jos, iar locul tău nu mai este rezervat.`;
+      actions = [{ label: 'Caută alt meci', href: view }];
+      after = 'Nu ești penalizat. Poți intra oricând în alte meciuri deschise.';
+      break;
+    case 'no_show': {
+      const kind = match.noShowKind;
+      title = 'Neprezentare înregistrată la un meci deschis'; subject = `Neprezentare la meci: ${court} · ${BRAND}`;
+      introduction = kind === 'late_leave' ? 'Ai ieșit din meciul de mai jos cu mai puțin de 2 ore înainte de start, așa că ieșirea se numără ca neprezentare.'
+        : kind === 'organizer_no_show' ? 'Jucătorii înscriși au raportat că nu te-ai prezentat la meciul organizat de tine.'
+        : 'Organizatorul a marcat că nu te-ai prezentat la meciul de mai jos.';
+      rows.push({ label: 'Neprezentări', value: `${standing!.strikes} din 3${standing!.tier >= 1 && !standing!.permanent ? ' (după primul ban)' : ''}` });
+      if (standing!.permanent) notes.push('Ai ajuns la interdicție permanentă: nu mai poți intra și nu mai poți organiza meciuri deschise.');
+      else if (standing!.banned_until) notes.push(`Nu poți intra și nu poți organiza meciuri deschise până la ${deadlineLabel(standing!.banned_until)}.`);
+      notes.push(OPEN_MATCH_BAN_RULE, 'Rezervările la terenuri nu sunt afectate.', 'Dacă marcajul este greșit, îl poți contesta în 14 zile, din contul tău, la „Meciurile mele”.');
+      actions = [{ label: 'Vezi sau contestă', href: view }];
+      break;
+    }
+  }
+  const content = section('Detalii meci') + rowsHTML(rows) + notes.map(note).join('') + actionsHTML(actions) + (after ? paragraph(after) : '');
+  return { subject, title, introduction, content, after, rows, actions, notes };
+}
+
 /** Complete HTML and plaintext alternatives for the separate Make transport. */
 export function renderTransactionalMail(input: TransactionalMailInput): RenderedTransactionalMail {
   if (!input || typeof input !== 'object') throw new TypeError('Invalid transactional email input');
@@ -157,6 +231,8 @@ export function renderTransactionalMail(input: TransactionalMailInput): Rendered
     content = actionsHTML(actions) + paragraph('În contul tău poți vedea rezervările și detaliile lor, ca să ai toate informațiile la îndemână înainte de fiecare meci.') + actionsHTML([{ label: 'Accesează contul', href: appAction(siteURL, 'account'), secondary: true }]) + `<p style="margin:18px 0 0;font-size:14px;line-height:1.75;color:#304936">Ne vedem pe teren,<br>Echipa Spotivity</p>`;
     after = 'În contul tău poți vedea rezervările și detaliile lor, ca să ai toate informațiile la îndemână înainte de fiecare meci.\nAccesează contul: ' + appAction(siteURL, 'account') + '\n\nNe vedem pe teren,\nEchipa Spotivity';
     footer = 'Ai primit acest email deoarece a fost creat un cont Spotivity cu această adresă. Dacă nu ai creat tu contul, contactează-ne la ' + TRANSACTIONAL_SUPPORT_EMAIL + '.';
+  } else if (input.kind === 'open_match') {
+    ({ subject, title, introduction, content, after, rows, actions, notes } = openMatchMail(input.openMatch, siteURL));
   } else if (input.kind === 'chat_owner' || input.kind === 'chat_client') {
     if (!input.chat || typeof input.chat.preview !== 'string') throw new TypeError('Invalid chat details');
     const client = input.kind === 'chat_client';

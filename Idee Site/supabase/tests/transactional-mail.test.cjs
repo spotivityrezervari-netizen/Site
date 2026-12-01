@@ -371,3 +371,27 @@ test('new default emails use spotivity.ro while secure legacy cancellation links
   assert.ok(!calendar.searchParams.get('details').includes('/Site/Idee'));
   for(const bad of ['https://spotivity.ro.evil.test/','https://evilspotivity.ro/','https://spotivity.ro@evil.test/','https://evil.test@spotivity.ro/','http://spotivity.ro/','https://spotivity.ro:8443/','https://www.spotivity.ro.evil.test/',`${LEGACY}../other/`,`${SITE}%2e%2e/index.html`]) assert.throws(()=>validateTransactionalURL(bad),TypeError,bad);
 });
+
+test('open match emails: every event renders, escapes input and explains bans', async () => {
+  const { renderTransactionalMail, OPEN_MATCH_BAN_RULE } = await template;
+  const base = { id: '11111111-2222-4333-8444-555555555555', sport: 'Fotbal', courtName: 'Terenul <b>1</b>', baseName: 'Baza Sportului', city: 'Cluj-Napoca',
+    mapsURL: 'https://maps.app.goo.gl/abcDEF123', dayISO: '2026-12-05', startTime: '18:00', endTime: '20:00', pricePerPlayer: 25.5, playersTotal: 10, spotsLeft: 2, playerName: 'Ion I.' };
+  const render = openMatch => renderTransactionalMail({ kind: 'open_match', recipient: { email: 'ana@example.test', name: 'Ana P.' }, openMatch });
+  for (const [event, subject] of [['match_full', /Meci complet/], ['player_left', /Un loc s-a eliberat/], ['match_cancelled', /Meci anulat/], ['player_removed', /Modificare meci/]]) {
+    const mail = render({ ...base, event });
+    assert.match(mail.subject, subject);
+    for (const value of ['Baza Sportului', '5 decembrie 2026', '18:00 – 20:00', '25,5 lei']) assert.ok(mail.text.includes(value), `${event}: ${value}`);
+    assert.ok(mail.html.includes('Terenul &lt;b&gt;1&lt;/b&gt;')); assert.ok(!mail.html.includes('<b>1</b>'));
+    assert.ok(mail.text.includes('spotivity-action=open-matches'));
+  }
+  assert.ok(render({ ...base, event: 'player_left' }).text.includes('Locuri libere: 2'));
+  assert.ok(render({ ...base, event: 'player_removed' }).text.includes('Nu ești penalizat'));
+  const standing = { strikes: 3, limit: 3, tier: 1, banned_until: '2026-12-19T18:00:00.123+00:00', permanent: false };
+  const banned = render({ ...base, event: 'no_show', noShowKind: 'late_leave', standing });
+  assert.ok(banned.text.includes('mai puțin de 2 ore')); assert.ok(banned.text.includes(OPEN_MATCH_BAN_RULE));
+  assert.ok(banned.text.includes('până la 20:00, 19 decembrie 2026')); assert.ok(banned.text.includes('Rezervările la terenuri nu sunt afectate.'));
+  const permanent = render({ ...base, event: 'no_show', noShowKind: 'organizer_no_show', standing: { ...standing, tier: 2, banned_until: null, permanent: true } });
+  assert.ok(permanent.text.includes('interdicție permanentă')); assert.ok(permanent.text.includes('organizat de tine'));
+  for (const broken of [{ event: 'other' }, { startTime: '25:00' }, { pricePerPlayer: -1 }, { playersTotal: 1 }, { event: 'no_show' }, { event: 'no_show', noShowKind: 'no_show', standing: { ...standing, limit: 5 } }])
+    assert.throws(() => render({ ...base, event: 'match_full', ...broken }), TypeError);
+});

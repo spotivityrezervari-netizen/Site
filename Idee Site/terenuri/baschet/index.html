@@ -56,12 +56,13 @@
     <script src="../../js/modal-focus.js?v=2" defer></script>
     <script src="../../js/modules/public-courts.js?v=9" defer></script>
     <script src="../../js/modules/public-bookings.js?v=7" defer></script>
-    <script src="../../js/modules/public-history.js?v=6" defer></script>
+    <script src="../../js/modules/public-history.js?v=7" defer></script>
     <script src="../../js/modules/public-chat.js?v=5" defer></script>
+    <script src="../../js/open-matches.js?v=2" defer></script>
     <script src="../../js/public-navigation.js?v=6" defer></script>
-    <script src="../../js/email-links.js?v=6" defer></script>
+    <script src="../../js/email-links.js?v=7" defer></script>
     <script src="../../js/admin-invitation-accept.js?v=1" defer></script>
-    <script src="../../js/app.js?v=34" defer></script>
+    <script src="../../js/app.js?v=35" defer></script>
     <!-- Administration uses its own live session context inside index. -->
     <script src="../../js/modules/admin-core.js?v=5" defer></script>
     <script src="../../js/admin-attendance.js?v=5" defer></script>
@@ -106,6 +107,7 @@
     <link rel="stylesheet" href="../../css/admin-sport-requests.css?v=2">
     <link rel="stylesheet" href="../../css/admin-late-cancellations.css?v=5">
     <script src="../../js/admin-late-cancellations.js?v=5" defer></script>
+    <script src="../../js/admin-open-matches.js?v=1" defer></script>
     <link rel="stylesheet" href="../../css/admin-announcements.css?v=1">
     <link rel="stylesheet" href="../../css/design-background.css?v=67">
     <script src="../../js/admin-announcements.js?v=4" defer></script>
@@ -217,6 +219,25 @@
 
 
 
+            <section class="home-bases-section open-matches-section" id="home-open-matches" aria-labelledby="home-open-matches-title">
+                <div class="home-section-heading">
+                    <h2 id="home-open-matches-title">Meciuri deschise</h2>
+                    <button type="button" id="btn-open-matches-mine" class="sports-bases-action">Meciurile mele</button>
+                </div>
+                <p class="open-matches-intro">Lipsește cineva la meci? Intră cu contul tău și joacă. Prețul se împarte la toți jucătorii și se plătește la teren.</p>
+                <label class="open-matches-filter">Sport
+                    <select id="open-matches-sport">
+                        <option value="">Toate sporturile</option>
+                        <option value="Fotbal">Fotbal</option>
+                        <option value="Baschet">Baschet</option>
+                        <option value="Tenis">Tenis</option>
+                        <option value="Volei">Volei</option>
+                        <option value="Tenis Picior">Tenis de picior</option>
+                    </select>
+                </label>
+                <div class="open-matches-list" data-open-matches-list role="region" aria-label="Meciuri deschise" tabindex="0" aria-busy="true" style="display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 12px; scroll-snap-type: x proximity;"></div>
+                <p class="open-matches-empty" data-open-matches-empty hidden></p>
+            </section>
             <section class="home-bases-section" id="home-bases-section" aria-labelledby="home-bases-title">
                 <div class="home-section-heading">
                     <h2 id="home-bases-title" data-i18n="baze_titlu">Baze sportive</h2>
@@ -389,6 +410,7 @@
                 <button type="button" class="btn-cont" id="btn-administreaza-baza" aria-controls="base-admin-workspace" hidden>Administrează baza sportivă</button>
                 <button class="btn-cont" id="btn-vezi-active">🟢 <span data-i18n="rez_active">Rezervări Active</span> (<span id="nr-active">0</span>)</button>
                 <button class="btn-cont" id="btn-vezi-istoric">🕒 <span data-i18n="istoric">Istoric Rezervări</span></button>
+                <button type="button" class="btn-cont" id="btn-meciurile-mele">👥 Meciurile mele</button>
                 <button class="btn-cont" id="btn-vezi-chat" style="position: relative;">
                     💬 <span data-i18n="chat_btn">Chat</span>
                     <span class="bulina-notificare" id="bulina-chat-client" style="display: none;">0</span>

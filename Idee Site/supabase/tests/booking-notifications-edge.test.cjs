@@ -166,7 +166,7 @@ test('chat uses its separate scenario and carries escaped HTML with the authoriz
 test('a missing chat scenario does not claim chat jobs',async()=>{
   const {handler,calls}=await fixture({settings:{ready:true,booking_webhook_url:BOOKING_HOOK,chat_webhook_url:null},jobs:[]});
   await handler(request());const claim=calls.find(call=>call.path.endsWith('/claim_booking_notifications'));
-  assert.ok(!claim.body.p_kinds.includes('chat_owner'));assert.ok(!claim.body.p_kinds.includes('chat_client'));assert.ok(claim.body.p_kinds.includes('account_welcome'));assert.equal(claim.body.p_kinds.length,6);
+  assert.ok(!claim.body.p_kinds.includes('chat_owner'));assert.ok(!claim.body.p_kinds.includes('chat_client'));assert.ok(claim.body.p_kinds.includes('account_welcome'));assert.ok(claim.body.p_kinds.includes('open_match'));assert.equal(claim.body.p_kinds.length,7);
 });
 test('temporary Make errors retry the same stable notification ID and permanent errors block without leaking provider responses',async()=>{
   for(const [status,outcome,errorCode] of [[429,'retry','make_http_429'],[503,'retry','make_http_503'],[400,'blocked','make_rejected']]){
@@ -319,4 +319,18 @@ test('legacy queued cancellation metadata remains compatible and new snapshots i
  assert.ok(mail.text.includes('Anulări târzii în total: 2'));
  assert.ok(mail.text.includes('Abateri în total (neprezentări și anulări târzii): 5'));
  assert.ok(mail.text.includes(POLICY_WARNING));
+});
+test('open match emails go through the booking scenario with the server-rendered body and no contact data',async()=>{
+  const match={id:'11111111-2222-4333-8444-555555555555',event:'no_show',sport:'Fotbal',courtName:'Terenul <1>',baseName:'Baza',city:'Cluj',mapsURL:'',dayISO:'2026-12-05',
+    startTime:'18:00',endTime:'20:00',pricePerPlayer:25,playersTotal:10,spotsLeft:0,playerName:'Ana P.',noShowKind:'no_show',
+    standing:{strikes:3,limit:3,tier:1,banned_until:'2026-12-19T18:00:00+00:00',permanent:false}};
+  const {handler,calls}=await fixture({jobs:[job('open_match',{open_match:match,booking:undefined})]});
+  assert.equal((await (await handler(request())).json()).submitted,1);
+  const send=calls.find(call=>call.url===BOOKING_HOOK);
+  assert.equal(send.body.kind,'open_match');assert.match(send.body.subject,/Neprezentare la meci/);
+  assert.ok(send.body.text.includes('3 din 3'));assert.ok(send.body.text.includes('Rezervările la terenuri nu sunt afectate.'));
+  assert.ok(send.body.html.includes('Terenul &lt;1&gt;'));assert.equal(send.body.record.id,match.id);
+  assert.ok(send.body.text.includes('spotivity-action=open-matches'));
+  const bad=await fixture({jobs:[job('open_match',{open_match:{...match,event:'other'},booking:undefined})]});
+  assert.equal((await (await bad.handler(request())).json()).blocked,1);assert.ok(!bad.calls.some(call=>call.url===BOOKING_HOOK));
 });

@@ -143,6 +143,12 @@
                 const linkLocatie = (terenAsociat && terenAsociat.locatie) ? terenAsociat.locatie : '';
                 const butonLocatie = `<button class="location-teren-client" data-location="${window.escapeHtml(window.safeUrl(linkLocatie))}" style="margin-top: 10px; margin-right: 10px; background: #3b82f6; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer;">📍 ${window.dict[window.lang]['vezi_locatia'].split(' ')[0]}</button>`;
 
+                // Open matches (054): only a whole, future, active booking can look for players.
+                let butonJucatori = '';
+                if (tip === 'active' && r.stare !== 'anulata' && !esteTrecuta && !partial && r.booking_group_id) {
+                    const total = rows.reduce((sum, row) => sum + slotAmount(row), 0);
+                    butonJucatori = `<button class="caut-jucatori-client" data-booking-id="${window.escapeHtml(r.booking_group_id)}" data-total="${window.escapeHtml(String(total))}" data-sport="${window.escapeHtml(r.sport)}" data-court="${window.escapeHtml(r.teren)}" data-when="${window.escapeHtml(`${window.traduData(r.data_str)} · ${displayHours}`)}" style="margin-top: 10px; margin-right: 10px; background: #16a34a; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer;">👥 Caută jucători</button>`;
+                }
                 let butonChat = '';
                 if (tip === 'active') {
                     if (terenAsociat && terenAsociat.are_chat === false) {
@@ -165,7 +171,7 @@
                         <p style="margin: 5px 0;">📅 ${window.escapeHtml(dataTradusa)} | ⏰ ${window.escapeHtml(displayHours)}</p>
                         <p style="margin: 5px 0;">${totalLabel}: <strong>${window.escapeHtml(r.pret_total)}</strong></p>
                         ${cancellationDetails}
-                        <div style="display: flex; flex-wrap: wrap;">${butonLocatie}${butonChat}${butonAnulare}</div>
+                        <div style="display: flex; flex-wrap: wrap;">${butonLocatie}${butonChat}${butonJucatori}${butonAnulare}</div>
                     </div>
                 `);
             });
@@ -212,6 +218,13 @@
             document.getElementById('inchide-istoric-client')?.addEventListener('click', () => document.getElementById('modal-lista-rezervari').style.display = 'none');
 
             document.getElementById('container-rezervari')?.addEventListener('click', async (e) => {
+                const players = e.target.closest('.caut-jucatori-client');
+                if (players) {
+                    const { bookingId, total, sport, court, when } = players.dataset;
+                    document.getElementById('modal-lista-rezervari').style.display = 'none';
+                    window.SpotivityOpenMatches?.openCreate(bookingId, { total: Number(total), sport, court, when });
+                    return;
+                }
                 const location = e.target.closest('.location-teren-client');
                 if (location) {
                     const url = window.safeUrl(location.dataset.location);
