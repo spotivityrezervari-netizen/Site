@@ -70,7 +70,10 @@
         // Read-only RPCs (stable in SQL) go as GET: browsing never sends a write request.
         const READS = new Set(['list_open_matches', 'get_open_match', 'my_open_matches', 'my_open_match_standing']);
         const rpc = async (name, args = {}) => {
-            const { data, error } = await (READS.has(name) ? db.rpc(name, args, { get: true }) : db.rpc(name, args));
+            // supabase-js sends a GET argument of null as the text "null" (?p_city=null),
+            // which matched no city and emptied the list. Missing arguments use the SQL default.
+            const clean = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== null && value !== undefined));
+            const { data, error } = await (READS.has(name) ? db.rpc(name, clean, { get: true }) : db.rpc(name, clean));
             if (error) throw error;
             return data;
         };
@@ -93,7 +96,10 @@
             const api = {
                 modal, panel, title, status, body,
                 open() {
-                    previous = document.activeElement; modal.style.display = 'flex';
+                    previous = document.activeElement;
+                    // The dialog opened last is always on top (details over "Găsește meci").
+                    if (document.body.lastElementChild !== modal) document.body.append(modal);
+                    modal.style.display = 'flex';
                     window.syncSpotivityModalScroll?.(); panel.focus({ preventScroll: true });
                 },
                 close() {
@@ -121,13 +127,132 @@
             } finally { if (target?.isConnected) target.disabled = false; }
         }
 
-        // ---------------------------------------------------------- home list
+        // ---------------------------------------------------------- venues (court + sports base, public catalog)
+        // Photos, address and map come from the public terenuri / baze_sportive rows,
+        // the same data every visitor already sees on the court and base pages.
+        const courts = new Map(), bases = new Map();
+        async function loadVenues(matches) {
+            const courtIds = [...new Set(matches.map(match => String(match.court_id || '')).filter(id => /^\d{1,18}$/.test(id) && !courts.has(id)))];
+            if (courtIds.length) {
+                try {
+                    const { data, error } = await db.from('terenuri').select('id,nume,sport,pret,poza,locatie,oras,baza_sportiva_id').in('id', courtIds);
+                    if (!error) for (const court of data || []) courts.set(String(court.id), court);
+                } catch { /* Cards still render without photos. */ }
+            }
+            const baseIds = [...new Set([...courts.values()].map(court => court.baza_sportiva_id).filter(id => id && !bases.has(String(id))).map(String))];
+            if (baseIds.length && typeof window.readSportsBasePresentation === 'function') {
+                try {
+                    const { data, error } = await window.readSportsBasePresentation(fields => db.from('baze_sportive').select(fields).in('id', baseIds));
+                    if (!error) for (const base of data || []) bases.set(String(base.id), base);
+                } catch { /* Cards still render without the base photo. */ }
+            }
+        }
+        const venue = match => {
+            const court = courts.get(String(match.court_id)) || null;
+            const base = court?.baza_sportiva_id ? bases.get(String(court.baza_sportiva_id)) || null : null;
+            return { court, base };
+        };
+        const mapsUrl = match => window.safeUrl?.(venue(match).court?.locatie || match.maps_url) || '';
+        function photo(match, width, style) {
+            const { court, base } = venue(match);
+            let image = null;
+            const src = court?.poza ? window.spotivityPhotoUrl?.(court.poza, width) : '';
+            if (src) {
+                image = el('img', 'open-match-photo');
+                image.src = src; image.alt = court.nume || match.court_name || '';
+                image.loading = 'lazy'; image.decoding = 'async';
+                image.addEventListener('error', () => image.remove(), { once: true });
+            } else if (base) image = window.createSportsBasePhoto?.(base, 'open-match-photo') || null;
+            if (image) image.style.cssText = style;
+            return image;
+        }
+        function mapLink(match, text) {
+            const maps = mapsUrl(match);
+            if (!maps) return null;
+            const link = el('a', 'open-match-map', text, 'color:#93c5fd;align-self:center;');
+            link.href = maps; link.target = '_blank'; link.rel = 'noopener noreferrer';
+            return link;
+        }
+
+        // ---------------------------------------------------------- match + venue details
+        function openDetails(match) {
+            const view = dialog('modal-open-match-details', 'Detalii meci');
+            const { court, base } = venue(match);
+            view.title.textContent = `${SPORT_ICON[match.sport] || '🏅'} ${match.sport} · ${when(match)}`;
+            const cover = photo(match, 1100, 'width:100%;max-height:320px;object-fit:cover;border-radius:12px;display:block;');
+            const baseCover = court?.poza && base ? window.createSportsBasePhoto?.(base, 'open-match-photo') : null;
+            if (baseCover) baseCover.style.cssText = 'width:100%;max-height:220px;object-fit:cover;border-radius:12px;display:block;';
+            const box = el('div', 'open-match-venue', null, CARD + 'display:flex;flex-direction:column;gap:6px;');
+            const head = el('div', '', null, 'display:flex;gap:10px;align-items:center;');
+            if (base) {
+                const avatar = window.createSportsBaseAvatar?.(base, 'open-match-base-avatar');
+                if (avatar) { avatar.style.cssText = 'width:48px;height:48px;flex:0 0 48px;'; head.append(avatar); }
+            }
+            const names = el('div', '', null, 'display:flex;flex-direction:column;');
+            names.append(el('strong', '', base?.nume || match.base_name || court?.nume || match.court_name, 'font-size:1.05em;'),
+                el('span', '', [court?.nume || match.court_name, court?.sport || match.sport].filter(Boolean).join(' · '), 'opacity:.9;'));
+            head.append(names);
+            box.append(head, el('span', '', `📍 ${court?.oras || match.city || base?.oras || ''}`.trim(), 'opacity:.9;'));
+            if (court?.pret !== null && court?.pret !== undefined && Number.isFinite(Number(court.pret))) box.append(el('span', '', `Tarif teren: ${money(court.pret)} / oră`, 'opacity:.85;'));
+            if (base?.descriere) box.append(el('p', '', base.descriere, 'margin:4px 0 0;opacity:.9;white-space:pre-line;overflow-wrap:anywhere;'));
+            const players = match.players_present + match.joined;
+            const info = el('div', 'open-match-info', null, CARD + 'display:flex;flex-direction:column;gap:4px;');
+            info.append(el('span', '', `${when(match)} (${match.start_time}–${match.end_time})`, 'color:#d8b66a;font-weight:600;'),
+                el('span', '', `${players} din ${match.players_total} jucători · ${match.spots_left ? `mai ${match.spots_left === 1 ? 'trebuie 1 jucător' : `trebuie ${match.spots_left} jucători`}` : 'complet'}`),
+                el('span', '', `≈ ${money(match.price_per_player)} de persoană (se plătește la teren)`),
+                el('span', '', `${LEVEL[match.level] || LEVEL.any} · organizator: ${match.organizer_name}`, 'opacity:.85;'));
+            if (match.note) info.append(el('p', '', `„${match.note}”`, 'margin:2px 0 0;font-style:italic;opacity:.9;overflow-wrap:anywhere;'));
+            const actions = el('div', 'open-match-actions', null, 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;');
+            const status = el('p', 'open-match-card-status', '', 'margin:0;font-size:.9em;'); status.setAttribute('role', 'status');
+            if (match.is_organizer) actions.append(el('span', '', 'Meciul tău', 'color:#4ade80;font-weight:600;'));
+            else if (match.my_status === 'joined') actions.append(el('span', '', '✓ Ești înscris', 'color:#4ade80;font-weight:600;'));
+            else if (match.status === 'open' && match.spots_left > 0) {
+                const join = button('Intru și eu', 'open-match-join', PRIMARY);
+                join.addEventListener('click', () => joinMatch(match, join, status));
+                actions.append(join);
+            }
+            const map = mapLink(match, '📍 Deschide în Google Maps');
+            if (map) actions.append(map);
+            const baseId = court?.baza_sportiva_id;
+            if (baseId && typeof window.SpotivityNavigation?.openBase === 'function') {
+                const visit = button('Vezi baza sportivă', '', SECONDARY);
+                visit.addEventListener('click', () => { closeAll(); void window.SpotivityNavigation.openBase(baseId); });
+                actions.append(visit);
+            }
+            // Only the person who holds the booking may write to the base staff (enforced by the
+            // chat rules in the database: an own active booking on this court is required).
+            const notice = el('p', 'open-match-chat-notice', match.is_organizer
+                ? 'Ai rezervarea, deci poți scrie administratorului terenului din „Rezervări active” → „💬 Chat”.'
+                : 'Mesajele către administratorul terenului le poate trimite doar cine are rezervarea (organizatorul). Jucătorii din meci nu pot scrie administratorului.',
+            'margin:0;font-size:.85em;opacity:.8;');
+            view.body.replaceChildren(...[cover, box, baseCover, info, actions, status, notice].filter(Boolean));
+            view.status.textContent = '';
+            view.open();
+        }
+        function closeAll() {
+            for (const id of ['modal-open-match-details', 'modal-open-matches-find']) document.getElementById(id)?.spotivityDialog?.close();
+        }
+
+        // ---------------------------------------------------------- lists (home section + "Găsește meci")
         const section = () => document.getElementById('home-open-matches');
-        const selectedCity = () => { const value = document.getElementById('filtru-oras-global')?.value || 'ALL'; return value === 'ALL' ? null : value; };
-        const selectedSport = () => document.getElementById('open-matches-sport')?.value || null;
+        const cityKey = value => String(value || '').trim().replace(/\.+$/, '').toLocaleLowerCase('ro-RO');
+        const sportKey = value => String(window.normalizeSportName?.(value) ?? value ?? '').trim().toLocaleLowerCase('ro-RO');
+        const selectedCity = () => { const value = document.getElementById('filtru-oras-global')?.value || 'ALL'; return value === 'ALL' ? '' : cityKey(value); };
+        // City and sport are filtered here with the same normalization as the court catalog
+        // (trimmed, no trailing dot), so a match is never hidden by a spelling difference.
+        async function fetchMatches(sport) {
+            const data = await rpc('list_open_matches', { p_limit: 100 });
+            const city = selectedCity(), wanted = sport ? sportKey(sport) : '';
+            const list = (Array.isArray(data) ? data : []).filter(match => (!city || cityKey(match.city) === city) && (!wanted || sportKey(match.sport) === wanted));
+            await loadVenues(list);
+            return list;
+        }
         function card(match) {
             const node = el('article', 'open-match-card', null, CARD + 'min-width:260px;max-width:320px;flex:0 0 auto;display:flex;flex-direction:column;gap:6px;scroll-snap-align:start;');
             const players = match.players_present + match.joined;
+            const image = photo(match, 640, 'width:calc(100% + 28px);margin:-14px -14px 4px;height:150px;object-fit:cover;border-radius:12px 12px 0 0;display:block;cursor:pointer;');
+            if (image) { image.addEventListener('click', () => openDetails(match)); node.append(image); }
+            if (match.is_organizer) node.append(el('span', 'open-match-own', '⭐ Meciul tău', 'align-self:flex-start;background:#14532d;color:#bbf7d0;border-radius:999px;padding:2px 10px;font-size:.85em;font-weight:600;'));
             node.append(
                 el('strong', 'open-match-sport', `${SPORT_ICON[match.sport] || '🏅'} ${match.sport}`, 'font-size:1.05em;'),
                 el('span', 'open-match-when', when(match), 'color:#d8b66a;font-weight:600;'),
@@ -138,10 +263,9 @@
                 el('span', 'open-match-level', `${LEVEL[match.level] || LEVEL.any} · organizator: ${match.organizer_name}`, 'opacity:.85;font-size:.92em;')
             );
             if (match.note) node.append(el('p', 'open-match-note', `„${match.note}”`, 'margin:2px 0;font-style:italic;opacity:.9;overflow-wrap:anywhere;'));
-            const maps = window.safeUrl?.(match.maps_url);
             const actions = el('div', 'open-match-actions', null, 'display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px;');
             const status = el('p', 'open-match-card-status', '', 'margin:0;font-size:.9em;'); status.setAttribute('role', 'status');
-            if (match.is_organizer) actions.append(el('span', '', 'Meciul tău', 'color:#4ade80;font-weight:600;'));
+            if (match.is_organizer) { /* labelled above */ }
             else if (match.my_status === 'joined') actions.append(el('span', '', '✓ Ești înscris', 'color:#4ade80;font-weight:600;'));
             else {
                 const join = button('Intru și eu', 'open-match-join', PRIMARY);
@@ -149,39 +273,89 @@
                 join.addEventListener('click', () => joinMatch(match, join, status));
                 actions.append(join);
             }
-            if (maps) {
-                const link = el('a', 'open-match-map', '📍 Hartă', 'color:#93c5fd;align-self:center;');
-                link.href = maps; link.target = '_blank'; link.rel = 'noopener noreferrer';
-                actions.append(link);
-            }
+            const details = button('Detalii teren', 'open-match-details', SECONDARY);
+            details.setAttribute('aria-label', `Detalii teren: ${place(match)}`);
+            details.addEventListener('click', () => openDetails(match));
+            actions.append(details);
+            const map = mapLink(match, '📍 Hartă');
+            if (map) actions.append(map);
             node.append(actions, status);
             return node;
         }
         async function joinMatch(match, target, status) {
-            if (!state.user) { status.style.color = '#fbbf24'; status.textContent = 'Intră în cont ca să participi.'; askLogin(); return; }
+            if (!state.user) { status.style.color = '#fbbf24'; status.textContent = 'Intră în cont ca să participi.'; closeAll(); askLogin(); return; }
             const question = `Intri în meciul de ${match.sport} din ${when(match)}, la ${place(match)}?\n\n`
                 + `Partea ta: ≈ ${money(match.price_per_player)}, plătită la teren.\n`
                 + 'Dacă ieși cu mai puțin de 2 ore înainte de start, se numără ca neprezentare.';
             if (!confirm(question)) return;
             const result = await act(target, status, () => rpc('join_open_match', { p_match_id: match.id }), 'Te-ai înscris! Detalii în „Meciurile mele”.');
-            if (result) { await loadList(); window.dispatchEvent(new Event('spotivity:open-matches-changed')); }
+            if (result) { refreshAll(); window.dispatchEvent(new Event('spotivity:open-matches-changed')); }
         }
+        const EMPTY = 'Nu sunt meciuri deschise acum. Ai o rezervare și îți lipsesc jucători? Deschide „Rezervări active” din profil și apasă „Caută jucători”.';
+        const FAILED = 'Meciurile deschise nu au putut fi încărcate. Încearcă din nou mai târziu.';
         async function loadList() {
             const root = section(); if (!root) return;
             const strip = root.querySelector('[data-open-matches-list]'), empty = root.querySelector('[data-open-matches-empty]');
             const ticket = ++listRequest;
             strip.setAttribute('aria-busy', 'true');
             try {
-                const data = await rpc('list_open_matches', { p_city: selectedCity(), p_sport: selectedSport(), p_limit: 60 });
+                const list = await fetchMatches(document.getElementById('open-matches-sport')?.value || '');
                 if (ticket !== listRequest) return;
-                lastList = Array.isArray(data) ? data : [];
+                lastList = list;
                 strip.replaceChildren(...lastList.map(card));
                 empty.hidden = lastList.length > 0;
-                empty.textContent = 'Nu sunt meciuri deschise acum. Ai o rezervare și îți lipsesc jucători? Deschide „Rezervări active” din profil și apasă „Caută jucători”.';
+                empty.textContent = EMPTY;
             } catch {
                 if (ticket !== listRequest) return;
-                strip.replaceChildren(); empty.hidden = false; empty.textContent = 'Meciurile deschise nu au putut fi încărcate. Încearcă din nou mai târziu.';
+                strip.replaceChildren(); empty.hidden = false; empty.textContent = FAILED;
             } finally { if (ticket === listRequest) strip.setAttribute('aria-busy', 'false'); }
+        }
+        // "Găsește meci": the same list in a dialog, reachable from the three-line menu on every page.
+        let findRequest = 0, findSport = null;
+        async function loadFind() {
+            const view = document.getElementById('modal-open-matches-find')?.spotivityDialog;
+            if (!view) return;
+            const list = view.body.querySelector('[data-open-matches-find-list]');
+            const ticket = ++findRequest;
+            list.setAttribute('aria-busy', 'true');
+            try {
+                const matches = await fetchMatches(findSport?.value || '');
+                if (ticket !== findRequest) return;
+                list.replaceChildren(...(matches.length ? matches.map(match => { const node = card(match); node.style.maxWidth = 'none'; node.style.minWidth = '0'; return node; })
+                    : [el('p', '', EMPTY, 'margin:0;opacity:.85;')]));
+            } catch {
+                if (ticket === findRequest) list.replaceChildren(el('p', '', FAILED, 'margin:0;color:#f87171;'));
+            } finally { if (ticket === findRequest) list.setAttribute('aria-busy', 'false'); }
+        }
+        function openFind() {
+            const view = dialog('modal-open-matches-find', 'Găsește meci');
+            if (!view.body.querySelector('[data-open-matches-find-list]')) {
+                const intro = el('p', '', 'Meciuri cu locuri libere. Intră cu contul tău și joacă; prețul se împarte la toți jucătorii și se plătește la teren.', 'margin:0;opacity:.9;');
+                const tools = el('div', '', null, 'display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;');
+                const label = el('label', '', 'Sport', 'display:flex;flex-direction:column;gap:4px;font-weight:600;');
+                findSport = el('select', '', null, 'padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font:inherit;');
+                for (const [value, text] of [['', 'Toate sporturile'], ['Fotbal', 'Fotbal'], ['Baschet', 'Baschet'], ['Tenis', 'Tenis'], ['Volei', 'Volei'], ['Tenis Picior', 'Tenis de picior']]) {
+                    const option = el('option', '', text); option.value = value; findSport.append(option);
+                }
+                findSport.addEventListener('change', () => void loadFind());
+                label.append(findSport);
+                const mine = button('Meciurile mele', '', SECONDARY);
+                mine.addEventListener('click', () => { view.close(); void openMine(); });
+                tools.append(label, mine);
+                const cityNote = el('p', 'open-matches-find-city', '', 'margin:0;font-size:.88em;opacity:.8;');
+                const list = el('div', 'open-matches-list', null, 'display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;');
+                list.dataset.openMatchesFindList = '';
+                view.body.append(intro, tools, cityNote, list);
+            }
+            const city = document.getElementById('filtru-oras-global');
+            const cityName = city && city.value !== 'ALL' ? city.options[city.selectedIndex]?.textContent || city.value : '';
+            view.body.querySelector('.open-matches-find-city').textContent = cityName ? `Orașul ales: ${cityName}. Îl schimbi din lista de orașe de pe pagina principală.` : 'Toate orașele.';
+            view.open();
+            void loadFind();
+        }
+        function refreshAll() {
+            void loadList();
+            if (document.getElementById('modal-open-matches-find')?.spotivityDialog?.isOpen()) void loadFind();
         }
         function schedule() {
             clearInterval(timer); timer = null;
@@ -195,7 +369,7 @@
             view.body.replaceChildren();
             const total = Number(info.total) || 0;
             view.body.append(el('p', '', `${info.sport || ''} · ${info.court || ''} · ${info.when || ''}`.replace(/^ · | · $/g, ''), 'margin:0;color:#d8b66a;font-weight:600;'),
-                el('p', '', 'Meciul apare pe pagina principală, iar oricine are cont poate intra cu un clic. Prețul se împarte la numărul total de jucători și se plătește la teren.', 'margin:0;opacity:.9;'));
+                el('p', '', 'Meciul apare la „Găsește meci” (în meniu) și pe pagina principală, iar oricine are cont poate intra cu un clic. Prețul se împarte la numărul total de jucători și se plătește la teren.', 'margin:0;opacity:.9;'));
             const form = el('form', 'open-match-form', null, 'display:flex;flex-direction:column;gap:10px;');
             const field = (labelText, input) => { const label = el('label', '', labelText, 'display:flex;flex-direction:column;gap:4px;font-weight:600;'); label.append(input); return label; };
             const INPUT = 'padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font:inherit;';
@@ -220,13 +394,16 @@
                 const result = await act(submit, view.status, () => rpc('create_open_match', {
                     p_booking_id: bookingId, p_players_present: Number(present.value), p_players_total: Number(wanted.value),
                     p_level: level.value, p_note: note.value.trim() || null
-                }), 'Meciul este deschis! Îl găsești pe pagina principală și în „Meciurile mele”.');
+                }), 'Meciul este publicat! Apare la „Găsește meci”, pe pagina principală și în „Meciurile mele”.');
                 if (result) {
                     form.querySelectorAll('input,select,textarea,button').forEach(node => { node.disabled = true; });
+                    const next = el('div', '', null, 'display:flex;gap:8px;flex-wrap:wrap;');
+                    const find = button('Vezi meciul la „Găsește meci”', '', PRIMARY);
+                    find.addEventListener('click', () => { view.close(); openFind(); });
                     const mine = button('Vezi „Meciurile mele”', '', SECONDARY);
                     mine.addEventListener('click', () => { view.close(); void openMine(); });
-                    view.body.append(mine);
-                    void loadList(); window.dispatchEvent(new Event('spotivity:open-matches-changed'));
+                    next.append(find, mine); view.body.append(next);
+                    refreshAll(); window.dispatchEvent(new Event('spotivity:open-matches-changed'));
                 }
             });
             view.body.append(form);
@@ -234,6 +411,11 @@
         }
 
         // ---------------------------------------------------------- "Meciurile mele"
+        function detailsButton(match) {
+            const details = button('Detalii teren', 'open-match-details', SECONDARY);
+            details.addEventListener('click', () => openDetails(match));
+            return details;
+        }
         function standingBox(standing) {
             const box = el('div', 'open-match-standing', null, CARD);
             if (!standing) return box;
@@ -309,6 +491,9 @@
             }
             node.append(el('span', '', 'Jucători înscriși din aplicație:', 'font-weight:600;'), list);
             if (match.can_mark) node.append(el('p', '', 'Poți marca neprezentările în primele 48 de ore după meci.', 'margin:0;font-size:.88em;opacity:.85;'));
+            const venueActions = el('div', '', null, 'display:flex;gap:8px;flex-wrap:wrap;');
+            venueActions.append(detailsButton(match));
+            node.append(venueActions);
             if (live) {
                 const actions = el('div', '', null, 'display:flex;gap:8px;flex-wrap:wrap;');
                 const edit = button('Modifică', '', SECONDARY), cancel = button('Închide meciul', '', DANGER);
@@ -316,7 +501,7 @@
                 edit.addEventListener('click', () => { form.style.display = form.style.display === 'none' ? 'flex' : 'none'; });
                 cancel.addEventListener('click', async () => {
                     if (!confirm('Închizi meciul? Jucătorii înscriși vor fi anunțați. Rezervarea ta rămâne activă.')) return;
-                    if (await act(cancel, view.status, () => rpc('cancel_open_match', { p_match_id: match.id }), 'Meciul a fost închis.')) { await reload(); void loadList(); }
+                    if (await act(cancel, view.status, () => rpc('cancel_open_match', { p_match_id: match.id }), 'Meciul a fost închis.')) { await reload(); refreshAll(); }
                 });
                 actions.append(edit, cancel); node.append(actions, form);
             }
@@ -329,14 +514,15 @@
             const mine = { joined: 'Ești înscris', left: 'Ai ieșit din meci', removed: 'Organizatorul te-a scos din meci (fără penalizare)' }[match.my_status];
             if (mine) node.append(el('span', '', mine, `color:${match.my_status === 'joined' ? '#4ade80' : '#fbbf24'};font-weight:600;`));
             const actions = el('div', '', null, 'display:flex;gap:8px;flex-wrap:wrap;');
-            const maps = window.safeUrl?.(match.maps_url);
-            if (maps) { const link = el('a', '', '📍 Vezi locația', 'color:#93c5fd;align-self:center;'); link.href = maps; link.target = '_blank'; link.rel = 'noopener noreferrer'; actions.append(link); }
+            actions.append(detailsButton(match));
+            const map = mapLink(match, '📍 Vezi locația');
+            if (map) actions.append(map);
             if (match.my_status === 'joined' && ['open', 'full', 'cancelled'].includes(match.status)) {
                 const leave = button(match.status === 'cancelled' ? 'Scoate din listă' : 'Ies din meci', '', match.leave_is_late && match.status !== 'cancelled' ? WARN : SECONDARY);
                 leave.addEventListener('click', async () => {
                     const late = match.leave_is_late && match.status !== 'cancelled';
                     if (!confirm(late ? 'Meciul începe în mai puțin de 2 ore. Dacă ieși acum, se numără ca NEPREZENTARE. Ieși totuși?' : 'Ieși din meci? Locul tău devine liber pentru alți jucători.')) return;
-                    if (await act(leave, view.status, () => rpc('leave_open_match', { p_match_id: match.id }), late ? 'Ai ieșit din meci. Ieșirea s-a înregistrat ca neprezentare.' : 'Ai ieșit din meci.')) { await reload(); void loadList(); }
+                    if (await act(leave, view.status, () => rpc('leave_open_match', { p_match_id: match.id }), late ? 'Ai ieșit din meci. Ieșirea s-a înregistrat ca neprezentare.' : 'Ai ieșit din meci.')) { await reload(); refreshAll(); }
                 });
                 actions.append(leave);
             }
@@ -382,11 +568,13 @@
                 try {
                     const [mine, standing] = await Promise.all([rpc('my_open_matches'), rpc('my_open_match_standing')]);
                     if (ticket !== mineRequest || state.user?.id !== owner) return;
+                    await loadVenues([...mine.organized, ...mine.joined]);
+                    if (ticket !== mineRequest || state.user?.id !== owner) return;
                     view.body.replaceChildren(standingBox(standing),
                         heading('Meciuri organizate de tine'),
                         ...(mine.organized.length ? mine.organized.map(match => organizedCard(match, view, reload)) : [el('p', '', 'Nu ai meciuri deschise. Din „Rezervări active” poți apăsa „Caută jucători”.', 'margin:0;opacity:.85;')]),
                         heading('Meciuri la care participi'),
-                        ...(mine.joined.length ? mine.joined.map(match => joinedCard(match, view, reload)) : [el('p', '', 'Încă nu ai intrat în niciun meci. Le găsești pe pagina principală, la „Meciuri deschise”.', 'margin:0;opacity:.85;')]),
+                        ...(mine.joined.length ? mine.joined.map(match => joinedCard(match, view, reload)) : [el('p', '', 'Încă nu ai intrat în niciun meci. Le găsești în meniu, la „Găsește meci”, sau pe pagina principală.', 'margin:0;opacity:.85;')]),
                         ...(standing.no_shows.length ? [heading('Neprezentările tale'), ...standing.no_shows.map(item => noShowCard(item, view, reload))] : []));
                 } catch (error) {
                     if (ticket === mineRequest) { view.status.style.color = '#f87171'; view.status.textContent = errorText(error); }
@@ -411,6 +599,7 @@
                 window.addEventListener('spotivity:profile-user', () => void loadList());
                 void loadList(); schedule();
             }
+            document.querySelectorAll('[data-open-matches-find]').forEach(target => target.addEventListener('click', () => openFind()));
             document.getElementById('btn-meciurile-mele')?.addEventListener('click', () => {
                 const profile = document.getElementById('modal-profil'); if (profile) profile.style.display = 'none';
                 void openMine();
@@ -420,14 +609,16 @@
             window.addEventListener('spotivity:profile-user', () => {
                 if ((state.user?.id || null) === identity) return;
                 identity = state.user?.id || null; mineRequest++;
-                for (const id of ['modal-open-matches', 'modal-open-match-create']) {
+                for (const id of ['modal-open-matches', 'modal-open-match-create', 'modal-open-match-details']) {
                     const view = document.getElementById(id)?.spotivityDialog;
                     if (view) { view.body.replaceChildren(); view.close(); }
                 }
+                // "Meciul tău" / "Ești înscris" labels belong to the account: reload them.
+                if (document.getElementById('modal-open-matches-find')?.spotivityDialog?.isOpen()) void loadFind();
             });
         }
         window.openSpotivityOpenMatches = openMine;
-        window.SpotivityOpenMatches = { openCreate, openMine, reload: loadList };
-        return { mount, openMine, openCreate, reload: loadList };
+        window.SpotivityOpenMatches = { openCreate, openMine, openFind, reload: loadList };
+        return { mount, openMine, openCreate, openFind, reload: loadList };
     };
 })();
