@@ -13,6 +13,13 @@ Specificația pentru proprietar: `Desktop\Spotivity\Modificari\Idei\meciuri-desc
 | Link din email `#spotivity-action=open-matches` | `js/email-links.js` |
 | Teste | `tests/open-matches.test.cjs` (SQL), `tests/open-matches-browser.test.cjs` (browser), plus `transactional-mail` și `booking-notifications-edge` |
 
+## Pe site (actualizat 01.12.2026)
+- Lista se citește cu `list_open_matches(p_limit=100)`. Orașul și sportul se filtrează în browser. **Nu trimite `null` într-un RPC GET:** supabase-js îl trimite ca textul „null”.
+- Meciul organizatorului apare și el în listă („Meciul tău”).
+- Pozele, descrierea, tariful și harta vin din tabelele publice `terenuri` și `baze_sportive`.
+- „Găsește meci” se deschide din meniul cu trei linii (`data-open-matches-target`, `SpotivityOpenMatches.openFind()`).
+- Chatul cu administratorul rămâne doar pentru cine are rezervarea (`guard_chat`, migrarea 032). Jucătorii din meci nu pot scrie.
+
 ## Reguli (impuse în SQL, nu în browser)
 - Doar conturi cu emailul confirmat. Lista se poate vedea și fără cont (fără email sau telefon, doar „Prenume I.”).
 - Meciul pornește dintr-o rezervare proprie, întreagă, activă și cu ore consecutive, cu cel puțin 30 de minute înainte de start. Un singur meci deschis pe rezervare și cel mult 3 meciuri active pe organizator.
