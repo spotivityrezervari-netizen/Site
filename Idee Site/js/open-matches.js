@@ -564,12 +564,24 @@
                     if (/open_match_chat_(forbidden|closed)|open_match_sign_in/.test(String(error?.message || ''))) { form.hidden = true; stop(); }
                 }
             }
+            // Enter calls requestSubmit(), which ignores the disabled "Trimite" button:
+            // without this flag a fast double Enter sent the same message twice.
+            let sending = false;
             form.addEventListener('submit', async event => {
                 event.preventDefault();
+                if (sending) return;
                 const text = input.value.trim();
                 if (!text) { input.focus(); return; }
-                const sent = await act(send, view.status, () => rpc('send_open_match_message', { p_match_id: match.id, p_body: text }), '');
-                if (sent) { input.value = ''; counter.textContent = '0/500'; view.status.textContent = ''; await refresh(true); input.focus(); }
+                sending = true;
+                try {
+                    const sent = await act(send, view.status, () => rpc('send_open_match_message', { p_match_id: match.id, p_body: text }), '');
+                    if (sent) {
+                        // Keep anything typed while the message was on its way.
+                        input.value = input.value.trim() === text ? '' : input.value;
+                        counter.textContent = `${input.value.length}/500`; view.status.textContent = '';
+                        await refresh(true); input.focus();
+                    }
+                } finally { sending = false; }
             });
             stop();
             view.open();

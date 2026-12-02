@@ -201,6 +201,15 @@ const match = {id: MATCH, status: 'open', sport: 'Fotbal', court_name: 'Teren <b
   await page.waitForFunction(() => window.calls.some(call => call.name === 'send_open_match_message'));
   assert.deepEqual(await page.evaluate(() => window.calls.find(call => call.name === 'send_open_match_message').args), {p_match_id: MATCH, p_body: 'Aduc mingea'});
   assert.equal(await page.$eval('#modal-open-match-chat .open-match-chat-input', node => node.value), '');
+  // A fast double Enter while the message is on its way sends it once (requestSubmit ignores the disabled button).
+  await page.evaluate(() => { const rpc = window.db.rpc; window.db.rpc = async (name, ...rest) => {
+   if (name === 'send_open_match_message') await new Promise(resolve => setTimeout(resolve, 300));
+   return rpc(name, ...rest); }; });
+  await page.fill('#modal-open-match-chat .open-match-chat-input', 'O singură dată');
+  await page.press('#modal-open-match-chat .open-match-chat-input', 'Enter');
+  await page.press('#modal-open-match-chat .open-match-chat-input', 'Enter');
+  await page.waitForFunction(() => document.querySelector('#modal-open-match-chat .open-match-chat-input').value === '');
+  assert.equal(await page.evaluate(() => window.calls.filter(call => call.name === 'send_open_match_message' && call.args.p_body === 'O singură dată').length), 1, 'Sent once');
   await page.click('#modal-open-match-chat .open-match-chat-delete');
   await page.waitForFunction(() => window.calls.some(call => call.name === 'delete_open_match_message'));
   assert.deepEqual(await page.evaluate(() => window.calls.find(call => call.name === 'delete_open_match_message').args), {p_message_id: 'm2'});
