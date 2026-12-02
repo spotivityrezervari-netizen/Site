@@ -1,6 +1,7 @@
 -- Revert of 056. Only for the owner's decision to undo 056; it is NOT a migration.
--- Puts back the 055 send_open_match_message (skipped chat emails count again for the
--- 30-minute limit) and unregisters 56. No data is touched.
+-- Puts back the three 055 functions (the organizer can delete any message again;
+-- skipped chat emails count again for the 30-minute limit) and unregisters 56.
+-- No data is touched.
 -- Apply as postgres: supabase db query --remote --yes -f "Git/Site/Idee Site/supabase/rollback/056_revert.sql"
 begin;
 
@@ -19,6 +20,22 @@ begin
 '),E' 	
 '))='098c3ad8c12cc5d6ae0d497989c67b4d') then
   raise exception 'Review public.send_open_match_message(uuid,text) before reverting 056.';
+ end if;
+ if not exists(select 1 from pg_proc p where p.oid=to_regprocedure('spotivity_private.open_match_message_json(spotivity_private.open_match_messages,spotivity_private.open_matches,uuid)') and p.prosecdef
+   and p.proconfig=array['search_path=""']::text[]
+   and md5(btrim(replace(p.prosrc,E'
+',E'
+'),E' 	
+'))='d2cc66df5c46e17631aaeb16caafb4f6') then
+  raise exception 'Review spotivity_private.open_match_message_json(spotivity_private.open_match_messages,spotivity_private.open_matches,uuid) before reverting 056.';
+ end if;
+ if not exists(select 1 from pg_proc p where p.oid=to_regprocedure('public.delete_open_match_message(uuid)') and p.prosecdef
+   and p.proconfig=array['search_path=""']::text[]
+   and md5(btrim(replace(p.prosrc,E'
+',E'
+'),E' 	
+'))='c0adf8c43f986f33e6a9e533f8524680') then
+  raise exception 'Review public.delete_open_match_message(uuid) before reverting 056.';
  end if;
 end
 $guard$;
@@ -51,6 +68,32 @@ begin
   insert into spotivity_private.notification_outbox(kind,event_key,recipient_key,recipient_user_id,booking_id,available_at)
   values('open_match',event_id::text,'user:'||member::text,member,m.booking_id,statement_timestamp()+interval '3 minutes') on conflict do nothing;
  end loop;
+ return spotivity_private.open_match_message_json(msg,m,me);
+end
+$$;
+
+create or replace function spotivity_private.open_match_message_json(p_message spotivity_private.open_match_messages,p_match spotivity_private.open_matches,p_me uuid) returns jsonb
+language sql stable security definer set search_path='' as $$
+ select jsonb_build_object('id',p_message.id,'created_at',p_message.created_at,
+  'author_name',spotivity_private.open_match_name(p_message.author_id),
+  'is_me',p_message.author_id=p_me,'is_organizer',p_message.author_id=p_match.organizer_id,
+  'deleted',p_message.deleted_at is not null,'body',coalesce(p_message.body,''),
+  'can_delete',p_message.deleted_at is null and (p_message.author_id=p_me or p_match.organizer_id=p_me),
+  'can_report',p_message.deleted_at is null and p_message.author_id<>p_me
+   and not exists(select 1 from spotivity_private.open_match_message_reports r where r.message_id=p_message.id and r.reporter_id=p_me))
+$$;
+
+create or replace function public.delete_open_match_message(p_message_id uuid) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare me uuid:=spotivity_private.open_match_account(); m spotivity_private.open_matches%rowtype; msg spotivity_private.open_match_messages%rowtype;
+begin
+ select * into msg from spotivity_private.open_match_messages where id=p_message_id for update;
+ if not found then raise exception 'open_match_chat_forbidden' using errcode='42501'; end if;
+ m:=spotivity_private.open_match_chat_require(msg.match_id,me);
+ if msg.author_id<>me and m.organizer_id<>me then raise exception 'open_match_chat_forbidden' using errcode='42501'; end if;
+ if msg.deleted_at is null then
+  update spotivity_private.open_match_messages set body=null,deleted_at=statement_timestamp(),deleted_by=me where id=msg.id returning * into msg;
+ end if;
  return spotivity_private.open_match_message_json(msg,m,me);
 end
 $$;

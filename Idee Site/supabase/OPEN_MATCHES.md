@@ -75,7 +75,7 @@ Un singur tip nou în coadă, `open_match`, cu evenimentul în payload:
 **Reguli:**
 - Textul se curăță (caractere de control, spații repetate) și are 1–500 de caractere. Se afișează doar cu `textContent`, niciodată ca HTML.
 - Limită: 6 mesaje în 30 de secunde și 300 pe zi pentru fiecare meci și persoană (`open_match_chat_rate_limited`).
-- Autorul își șterge mesajele. Organizatorul poate șterge orice mesaj din meciul lui. Textul se șterge din baza de date, nu doar se ascunde.
+- **Doar autorul își poate șterge mesajele** (056). Organizatorul NU poate șterge mesajele altora: dacă un mesaj e nepotrivit, îl raportează ca orice membru, iar superadminul decide. Textul șters dispare din baza de date, nu doar se ascunde.
 - Orice membru poate raporta mesajul altcuiva (motiv opțional, cel mult 20 de raportări pe zi). Superadminul vede raportările în cardul „Meciuri deschise” și alege „Șterge mesajul” sau „Păstrează”.
 - În chat se afișează doar „Prenume I.”. Fără email sau telefon.
 
@@ -86,7 +86,7 @@ Un singur tip nou în coadă, `open_match`, cu evenimentul în payload:
 | `my_open_match_chats()` | GET | chaturile mele și câte mesaje necitite am |
 | `send_open_match_message(p_match_id, p_body)` | POST | trimite mesajul |
 | `mark_open_match_chat_read(p_match_id)` | POST | marchează chatul ca citit |
-| `delete_open_match_message(p_message_id)` | POST | șterge mesajul |
+| `delete_open_match_message(p_message_id)` | POST | șterge mesajul (doar autorul lui) |
 | `report_open_match_message(p_message_id, p_reason)` | POST | raportează mesajul |
 | `admin_list_open_match_message_reports()` | superadmin | raportările deschise |
 | `admin_resolve_open_match_message_report(p_message_id, p_remove)` | superadmin | decizia |
@@ -102,7 +102,7 @@ Un singur tip nou în coadă, `open_match`, cu evenimentul în payload:
 - Tipul din coadă rămâne `open_match`, deci filtrul din Make nu se schimbă.
 - Funcția `booking-notifications` **v15** trebuie publicată **înainte** de 055. v14 ar refuza evenimentul nou și l-ar reîncerca până se blochează.
 - Emailurile întârziate pleacă atunci când pornește funcția de trimitere. `pg_cron` o pornește la 2 minute. Fără `pg_cron`, pleacă la următorul email obișnuit. În producție, `pg_cron` e activ, iar jobul `spotivity-open-match-chat` rulează fără erori (verificat pe 02.12.2026).
-- **056:** limita de 30 de minute numără doar emailurile care așteaptă sau au fost trimise. Un email sărit pentru că destinatarul citise deja chatul nu mai ascunde mesajele scrise după el.
+- **056 (aplicată pe 02.12.2026):** limita de 30 de minute numără doar emailurile care așteaptă sau au fost trimise. Un email sărit pentru că destinatarul citise deja chatul nu mai ascunde mesajele scrise după el.
 
 **Aplicare 055, în această ordine:**
 1. Se publică `booking-notifications` v15 (`supabase functions deploy booking-notifications --no-verify-jwt`).
