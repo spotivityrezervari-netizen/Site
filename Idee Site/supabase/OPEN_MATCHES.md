@@ -101,7 +101,8 @@ Un singur tip nou în coadă, `open_match`, cu evenimentul în payload:
 - Nu se trimite dacă între timp destinatarul a citit chatul, a ieșit din meci, meciul s-a terminat sau s-a anulat, ori mesajul a fost șters.
 - Tipul din coadă rămâne `open_match`, deci filtrul din Make nu se schimbă.
 - Funcția `booking-notifications` **v15** trebuie publicată **înainte** de 055. v14 ar refuza evenimentul nou și l-ar reîncerca până se blochează.
-- Emailurile întârziate pleacă atunci când pornește funcția de trimitere. `pg_cron` o pornește la 2 minute. Fără `pg_cron`, pleacă la următorul email obișnuit.
+- Emailurile întârziate pleacă atunci când pornește funcția de trimitere. `pg_cron` o pornește la 2 minute. Fără `pg_cron`, pleacă la următorul email obișnuit. În producție, `pg_cron` e activ, iar jobul `spotivity-open-match-chat` rulează fără erori (verificat pe 02.12.2026).
+- **056:** limita de 30 de minute numără doar emailurile care așteaptă sau au fost trimise. Un email sărit pentru că destinatarul citise deja chatul nu mai ascunde mesajele scrise după el.
 
 **Aplicare 055, în această ordine:**
 1. Se publică `booking-notifications` v15 (`supabase functions deploy booking-notifications --no-verify-jwt`).
