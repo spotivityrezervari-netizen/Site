@@ -99,7 +99,9 @@
         button.disabled = true;
         try {
             if (typeof window.openSpotivityOwnerHomeAction !== 'function') throw new Error('Action unavailable');
-            const opened = await window.openSpotivityOwnerHomeAction(action, context);
+            // The button is disabled above, and browsers move focus off a disabled
+            // control, so the dialog is told explicitly where focus returns.
+            const opened = await window.openSpotivityOwnerHomeAction(action, { ...context, origin: returnFocus });
             if (opened === false) throw new Error('Action unavailable');
         } catch {
             if (generation === captured && state.active) {

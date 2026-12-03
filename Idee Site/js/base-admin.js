@@ -347,7 +347,7 @@
         const owner = userId;
         const captured = generation;
         const navigation = ++navigationRequest;
-        const origin = document.activeElement;
+        const origin = options.origin instanceof HTMLElement ? options.origin : document.activeElement;
         const current = () => userId === owner && generation === captured && navigation === navigationRequest && ownerView;
         const verified = await window.refreshSpotivityAdminAccess({ force: action === 'retry' });
         if (!current() || !verified) return false;

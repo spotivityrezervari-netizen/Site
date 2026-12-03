@@ -92,7 +92,7 @@ const slugs={Fotbal:'fotbal',Baschet:'baschet',Tenis:'tenis',Volei:'volei','Teni
   await choose('Volei');await page.waitForFunction(()=>document.querySelector('.welcome-cover').src.endsWith('BackgroundFootball.avif'));await assertCard('Volei',1440,'ro');await clickAndClose('Volei','cta');
   await page.evaluate(()=>{window.spotivitySportAppearance.Tenis.fundal_url='assets/imagini/TenisFINAL.jpeg';window.spotivitySportAppearance.Volei.fundal_url='assets/imagini/BackgroundVoleyball.avif';dispatchEvent(new CustomEvent('spotivity:sport-appearance'));});
   // Modified click retains native category href navigation in a new tab.
-  await choose('Fotbal');const popupPromise=context.waitForEvent('page');await link.click({modifiers:['Control']});const popup=await popupPromise;await popup.waitForLoadState('domcontentloaded');assert.ok(new URL(popup.url()).pathname.endsWith('/terenuri/fotbal/'));assert.equal(await page.locator('#modal-terenuri').isVisible(),false);await popup.close();
+  await choose('Fotbal');const popupPromise=context.waitForEvent('page');await link.click({modifiers:['Control']});const popup=await popupPromise;await popup.waitForURL(u=>u.pathname.endsWith('/terenuri/fotbal/'));await popup.waitForLoadState('domcontentloaded');assert.ok(new URL(popup.url()).pathname.endsWith('/terenuri/fotbal/'));assert.equal(await page.locator('#modal-terenuri').isVisible(),false);await popup.close();
   await page.emulateMedia({reducedMotion:'no-preference'});await choose('Fotbal');
   // Bring the gallery into view but keep the mouse off it: hover now holds the photo.
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.mouse.move(2,2);
@@ -115,7 +115,8 @@ const slugs={Fotbal:'fotbal',Baschet:'baschet',Tenis:'tenis',Volei:'volei','Teni
   await page.emulateMedia({reducedMotion:'reduce'});await choose('Tenis');await page.waitForTimeout(2700);assert.equal(await cover.getAttribute('data-gallery-sport'),'Tenis');
   const afterMetadata=await page.evaluate(()=>({h1:document.querySelectorAll('h1').length,canonical:document.querySelector('link[rel="canonical"]').href,title:document.title,json:document.querySelector('#spotivity-seo-data').textContent}));assert.deepEqual(afterMetadata,metadata);
   for(const sport of sports)assert.ok(await page.locator(`a[href$="terenuri/${slugs[sport]}/"]`).count()>0);
-  assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);assert.deepEqual(bad,[]);
+  assert.deepEqual(errors,[]);// The fixture swaps Tenis to a 2.4 s image and back again; the page's own img then drops the superseded load (ERR_ABORTED), which is normal browser behaviour.
+  failed.splice(0,failed.length,...failed.filter(f=>!(f.error==='net::ERR_ABORTED'&&f.url.endsWith('/fixture/gallery-slow.jpg'))));assert.deepEqual(failed,[]);assert.deepEqual(bad,[]);
   writeFileSync(out+'/result.json',JSON.stringify({results,automaticCycle:cycle.map(x=>x.sport),intervalsMs:intervals,errors,failed,bad,metadataUnchanged:true,keyboard:true,customSource:true,nativeModifiedClick:true},null,2));
   console.log(JSON.stringify({cases:results.length,viewports:[320,390,768,1024,1440,1920],languages:['ro','hu','en'],intervalsMs:intervals,metadataUnchanged:true,errors,failed,bad}));
  }finally{await browser.close();}
