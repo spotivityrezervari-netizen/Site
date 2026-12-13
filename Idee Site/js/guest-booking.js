@@ -76,6 +76,22 @@
             throw new WorkflowError('Nu am putut confirma răspunsul serverului. Apasă din nou pentru a verifica aceeași rezervare, fără a crea o dublură.', 'unknown_response', true, true);
         } finally { clearTimeout(timer); }
     }
+    // Share links (migration 057): two random tokens per booking attempt, one for a
+    // link without contact details and one with them. Only their SHA-256 digests are
+    // sent; the tokens stay in memory and end up only in the link the person sends.
+    const hex = bytes => Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, '0')).join('');
+    async function shareKeys() {
+        try {
+            const token = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+            const digest = async value => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+            const tokens = { plain: token(), contact: token() };
+            return { tokens, hashes: { plain: await digest(tokens.plain), contact: await digest(tokens.contact) } };
+        } catch (_) { return null; } // No Web Crypto: the confirmation links to the court page instead.
+    }
+    function withShare(result, keys) {
+        if (result && keys && result.share_ready === true) result.share_tokens = { ...keys.tokens };
+        return result;
+    }
     function normalizeSelection(selection) {
         const hours = [...new Set(selection.hours || [])].sort();
         if (!hours.length || hours.some((hour, i) => !/^\d{2}:00$/.test(hour)
@@ -145,12 +161,23 @@
                 ? 'Rezervarea este confirmată. Emailul cu datele și linkul de anulare este în curs de trimitere.'
                 : 'Rezervarea este confirmată. Trimiterea emailului nu este configurată momentan. Contactează baza pentru anulare.';
     }
-    // After a confirmed booking: the details, the email status and a way to send
-    // the court's public page to friends. Only public data goes in the message:
-    // never the booking id or the cancellation token.
+    // After a confirmed booking: the details, the email status and a way to send them
+    // to friends. With share tokens (057) the link opens the booking page
+    // (rezervare/?cod=...); without them it is the court's public page. The message
+    // never carries the booking id or the cancellation token.
     let confirmationDialog = null;
-    function shareMessage(details) {
+    const SHARE_TOKEN = /^[0-9a-f]{64}$/;
+    function shareLink(token) {
+        if (!SHARE_TOKEN.test(token || '') || typeof window.siteHomeUrl !== 'function') return '';
+        try {
+            const url = new URL('rezervare/', window.siteHomeUrl());
+            url.search = ''; url.hash = ''; url.searchParams.set('cod', token);
+            return url.href;
+        } catch (_) { return ''; }
+    }
+    function shareMessage(details, link) {
         const lines = [`Am rezervat pe Spotivity: ${summaryText(details)}.`];
+        if (link) { lines.push(`Detalii, locația și prețul: ${link}`); return lines.join('\n'); }
         const courtUrl = window.safeUrl?.(details.court_url) || '';
         const location = window.safeUrl?.(details.location) || '';
         if (courtUrl) lines.push(`Terenul: ${courtUrl}`);
@@ -166,25 +193,33 @@
         summary.textContent = `${summaryText(details)}${total}`;
         const email = document.createElement('p'); email.className = 'workflow-copy'; email.id = 'confirmare-rezervare-email';
         email.textContent = notificationText(result);
+        const tokens = result?.share_tokens;
+        const hasPage = !!(shareLink(tokens?.plain) && shareLink(tokens?.contact));
         const invite = document.createElement('p'); invite.className = 'workflow-copy';
-        invite.textContent = 'Trimite detaliile și linkul terenului celor cu care joci:';
+        invite.textContent = hasPage ? 'Trimite linkul rezervării celor cu care joci. Ei văd terenul, locația, ora și prețul:'
+            : 'Trimite detaliile și linkul terenului celor cu care joci:';
+        // Contact details are shared only by an explicit choice, per message.
+        const consent = document.createElement('label'); consent.className = 'workflow-copy'; consent.htmlFor = 'confirmare-rezervare-contact';
+        const consentBox = document.createElement('input'); consentBox.type = 'checkbox'; consentBox.id = 'confirmare-rezervare-contact';
+        consent.append(consentBox, ' Arată în link numele și telefonul meu, ca să mă poată suna');
+        consent.hidden = !hasPage;
         const status = statusNode();
-        const message = shareMessage(details);
+        const message = () => shareMessage(details, hasPage ? shareLink(consentBox.checked ? tokens.contact : tokens.plain) : '');
         const actions = document.createElement('div'); actions.className = 'workflow-actions';
         const button = (id, text, className, onclick) => {
             const node = document.createElement('button'); node.type = 'button'; node.id = id; node.className = className; node.textContent = text;
             node.addEventListener('click', onclick); return node;
         };
         const whatsapp = button('confirmare-rezervare-whatsapp', 'Trimite pe WhatsApp', 'workflow-secondary', () => {
-            window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+            window.open(`https://wa.me/?text=${encodeURIComponent(message())}`, '_blank', 'noopener,noreferrer');
         });
         // "sms:?&body=" is read by both Android and iOS Messages.
         const sms = button('confirmare-rezervare-sms', 'Trimite prin mesaj (SMS)', 'workflow-secondary', () => {
-            window.location.href = `sms:?&body=${encodeURIComponent(message)}`;
+            window.location.href = `sms:?&body=${encodeURIComponent(message())}`;
         });
         const copy = button('confirmare-rezervare-copiaza', 'Copiază mesajul', 'workflow-secondary', async () => {
             try {
-                await navigator.clipboard.writeText(message);
+                await navigator.clipboard.writeText(message());
                 status.textContent = 'Mesajul a fost copiat. Îl poți lipi în orice aplicație.';
             } catch (_) {
                 status.textContent = 'Nu am putut copia automat. Folosește butoanele WhatsApp sau SMS.';
@@ -195,7 +230,7 @@
         const close = () => { if (confirmationDialog === dialog) confirmationDialog = null; dialog.remove(); };
         dialog.onDismiss(close);
         actions.append(whatsapp, sms, copy, done);
-        dialog.content.append(summary, email, invite, status, actions);
+        dialog.content.append(summary, email, invite, consent, status, actions);
         done.focus();
         return dialog;
     }
@@ -262,13 +297,16 @@
                     if (!/^\+?[0-9 ().-]+$/.test(phone) || phone.replace(/\D/g, '').length < 7 || phone.replace(/\D/g, '').length > 15) {
                         status.textContent = errors.invalid_contact; form.elements.phone.focus(); return;
                     }
+                    busy = true; freeze(); // A second tap must not start a second request while the keys are made.
+                    attempt.share = await shareKeys();
                     attempt.payload = { action: 'create_guest', request_id: crypto.randomUUID(), ...attempt.selection,
-                        contact_name: String(contact.contact_name).trim(), email: String(contact.email).trim().toLowerCase(), phone };
+                        contact_name: String(contact.contact_name).trim(), email: String(contact.email).trim().toLowerCase(), phone,
+                        ...(attempt.share ? { share_hashes: attempt.share.hashes } : {}) };
                 }
                 const priorUncertain = attempt.uncertain;
                 busy = true; status.textContent = 'Se confirmă rezervarea…'; freeze();
                 try {
-                    const result = await post(attempt.payload);
+                    const result = withShare(await post(attempt.payload), attempt.share);
                     busy = false; finish(result);
                 } catch (error) {
                     busy = false;
@@ -299,12 +337,14 @@
             throw new WorkflowError('Răspunsul pentru rezervarea anterioară nu este confirmat. Selectează aceleași ore și apasă din nou pentru a o verifica.', 'pending_booking', true);
         }
         if (!pending) {
-            pending = { selection: normalized, payload: { action: 'create', request_id: crypto.randomUUID(), ...normalized }, uncertain: false };
+            const share = await shareKeys();
+            pending = { selection: normalized, share, uncertain: false,
+                payload: { action: 'create', request_id: crypto.randomUUID(), ...normalized, ...(share ? { share_hashes: share.hashes } : {}) } };
             pendingOwn.set(user.id, pending);
         }
         const priorUncertain = pending.uncertain;
         try {
-            const result = await post(pending.payload, data.session.access_token);
+            const result = withShare(await post(pending.payload, data.session.access_token), pending.share);
             pendingOwn.delete(user.id); return result;
         } catch (error) {
             pending.uncertain = error.code !== 'price_changed' && (priorUncertain || error.unknown);

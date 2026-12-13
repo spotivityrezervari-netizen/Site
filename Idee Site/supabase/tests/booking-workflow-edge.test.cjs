@@ -352,3 +352,43 @@ test('network bucket canonicalization ignores forged leading proxies and invalid
   assert.equal(await hash({'cf-connecting-ip':'999.1.1.1'}),await hash({}));
   assert.notEqual(await hash({'cf-connecting-ip':'203.0.113.1'}),await hash({'cf-connecting-ip':'203.0.113.2'}));
 });
+
+// 057: share links. The browser sends only two SHA-256 digests; the service stores
+// them after the booking is committed and never lets a share failure look like a
+// booking failure.
+const PLAIN = 'a'.repeat(64), CONTACT = 'b'.repeat(64);
+test('share digests are attached with the service role after creation and only reported as share_ready', async t => {
+  for (const [label, input, authorization] of [['guest', createInput({ share_hashes: { plain: PLAIN, contact: CONTACT } })], ['account', { ...createInput({ action: 'create', share_hashes: { plain: PLAIN, contact: CONTACT } }), contact_name: undefined, email: undefined, phone: undefined }, TOKEN]]) await t.test(label, async () => {
+    const { handler, calls } = await fixture({ fetch: call => call.path.endsWith('/attach_booking_share_links') ? json(true) : undefined });
+    const response = await handler(request(input, authorization)); const body = await response.json();
+    assert.equal(response.status, 201); assert.equal(body.share_ready, true);
+    const attach = calls.find(call => call.path === '/rest/v1/rpc/attach_booking_share_links');
+    assert.deepEqual(attach.body, { p_booking_id: BOOKING, p_plain_hash: PLAIN, p_contact_hash: CONTACT });
+    assert.equal(attach.headers.get('authorization'), `Bearer ${SECRET}`);
+    assert.ok(calls.findIndex(call => call.path === attach.path) > calls.findIndex(call => /create_(guest_)?booking_group$/.test(call.path)));
+    assert.ok(!JSON.stringify(body).includes(PLAIN) && !JSON.stringify(body).includes(CONTACT));
+  });
+});
+
+test('without share digests nothing is attached and the response is unchanged', async () => {
+  const { handler, calls } = await fixture();
+  const body = await (await handler(request())).json();
+  assert.equal(Object.hasOwn(body, 'share_ready'), false);
+  assert.ok(!calls.some(call => call.path.endsWith('/attach_booking_share_links')));
+});
+
+test('malformed share digests are rejected before any service call', async t => {
+  for (const [label, value] of [['not object', 'x'], ['short', { plain: 'a', contact: CONTACT }], ['upper', { plain: 'A'.repeat(64), contact: CONTACT }], ['same', { plain: PLAIN, contact: PLAIN }], ['missing', { plain: PLAIN }]]) await t.test(label, async () => {
+    const { handler, calls } = await fixture();
+    const response = await handler(request(createInput({ share_hashes: value })));
+    assert.equal(response.status, 400); assert.deepEqual(calls, []);
+  });
+});
+
+test('a failed or refused share attachment keeps the committed booking successful', async t => {
+  for (const [label, reply] of [['refused (limit)', () => json(false)], ['sql error', () => json({ message: 'boom' }, 500)], ['transport', () => { throw new TypeError('lost'); }]]) await t.test(label, async () => {
+    const { handler } = await fixture({ fetch: call => call.path.endsWith('/attach_booking_share_links') ? reply() : undefined });
+    const response = await handler(request(createInput({ share_hashes: { plain: PLAIN, contact: CONTACT } }))); const body = await response.json();
+    assert.equal(response.status, 201); assert.equal(body.booking_id, BOOKING); assert.equal(body.share_ready, false);
+  });
+});

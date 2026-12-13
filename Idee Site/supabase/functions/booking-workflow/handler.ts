@@ -50,6 +50,16 @@ function createInput(input: Json): Json {
   }
   return result;
 }
+// Optional share links (057): the browser sends only SHA-256 digests of two random
+// tokens (link without / with contact). The tokens never reach this service.
+const DIGEST = /^[0-9a-f]{64}$/;
+function shareDigests(input: Json): { plain: string; contact: string } | null {
+  if (!Object.hasOwn(input, 'share_hashes')) return null;
+  const value = input.share_hashes;
+  if (!object(value) || typeof value.plain !== 'string' || typeof value.contact !== 'string'
+    || !DIGEST.test(value.plain) || !DIGEST.test(value.contact) || value.plain === value.contact) throw invalid();
+  return { plain: value.plain, contact: value.contact };
+}
 function allowedOrigin(origin: string | null): boolean {
   if (!origin || origin === 'https://spotivity.ro' || origin === 'https://www.spotivity.ro'
     || origin === 'https://spotivityrezervari-netizen.github.io') return true;
@@ -148,6 +158,14 @@ export function createHandler(config: Config, dependencies: Dependencies = {}) {
       return result.response.ok && ['queued', 'submitted', 'pending_configuration'].includes(result.data?.status) ? result.data.status : 'queued';
     } catch { return 'queued'; }
   }
+  // A booking is already committed here: a share failure only means the page falls
+  // back to the court link, never an apparent booking error.
+  async function attachShare(bookingId: string, digests: { plain: string; contact: string } | null): Promise<boolean> {
+    if (!digests) return false;
+    try {
+      return await rpc('attach_booking_share_links', service, { p_booking_id: bookingId, p_plain_hash: digests.plain, p_contact_hash: digests.contact }) === true;
+    } catch { return false; }
+  }
   async function prepareDelivery(bookingId: string): Promise<boolean> {
     try {
       const token = await deriveBookingCancellationToken(config.cancelSecret ?? '', bookingId);
@@ -174,6 +192,7 @@ export function createHandler(config: Config, dependencies: Dependencies = {}) {
 
       if (input.action === 'create' || input.action === 'create_guest') {
         const args = createInput(input);
+        const digests = shareDigests(input);
         if (!config.cancelSecret) throw unavailable();
         const headers = input.action === 'create' ? await requireUser(request) : service;
         await rateLimit(request, input.action);
@@ -187,6 +206,7 @@ export function createHandler(config: Config, dependencies: Dependencies = {}) {
         // outbox and must never turn a successful booking into an apparent error.
         const prepared = await prepareDelivery(result.booking_id);
         result.notification_status = prepared ? await dispatch(result.booking_id) : 'queued';
+        if (digests) result.share_ready = await attachShare(result.booking_id, digests);
         return reply(result, 201);
       }
 

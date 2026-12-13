@@ -85,8 +85,8 @@ const bookingId = '00000000-0000-0000-0000-000000000009';
             await ready();
             const submit = async () => {release = null; await page.locator('#buton-confirma').click(); await page.waitForFunction(ownerId => !!SpotivityBooking.pendingSelection(ownerId), owner.id);
                 await new Promise(resolve => {const poll = () => release ? resolve() : setTimeout(poll, 5); poll();});};
-            const reply = async (status = 200) => {
-                release({status, body: status === 200 ? {booking_id: bookingId, notification_status: 'queued'}
+            const reply = async (status = 200, extra = {}) => {
+                release({status, body: status === 200 ? {booking_id: bookingId, notification_status: 'queued', ...extra}
                     : status >= 500 ? {error: 'Fixture acknowledgement unavailable', code: 'service_unavailable'} : {error: 'Fixture slot conflict', code: 'slot_unavailable'}});
                 if (status < 500) await page.waitForFunction(ownerId => !SpotivityBooking.pendingSelection(ownerId), owner.id);
                 await page.waitForFunction(() => !document.querySelector('#buton-confirma').textContent.includes('Se procesează'));
@@ -110,11 +110,36 @@ const bookingId = '00000000-0000-0000-0000-000000000009';
             assert.ok(waUrl.startsWith('https://wa.me/?text='));
             assert.match(waText, /^Am rezervat pe Spotivity: Teren A · 12\.06\.2030 · 17:00–18:00\./);
             assert.doesNotMatch(waText, new RegExp(bookingId), 'The shared message never carries the booking id');
+            assert.equal(await t.page.locator('#confirmare-rezervare-contact').isVisible(), false, 'Without share links there is no contact choice');
+            assert.match(t.requests[0].share_hashes.plain, /^[0-9a-f]{64}$/);
             await t.page.locator('#confirmare-rezervare-gata').click();
             assert.equal(await t.page.locator('#confirmare-rezervare').count(), 0);
             assert.deepEqual(await t.page.evaluate(() => bookingEvents), [bookingId]);
             assert.deepEqual(t.errors, []); await t.page.close();
             console.log('PASS normal confirmation closes its own selection and shows a shareable confirmation');
+        }
+        {
+            const t = await setup(); await t.submit(); await t.reply(200, {share_ready: true});
+            const hashes = t.requests[0].share_hashes;
+            assert.match(hashes.plain, /^[0-9a-f]{64}$/); assert.match(hashes.contact, /^[0-9a-f]{64}$/); assert.notEqual(hashes.plain, hashes.contact);
+            assert.equal(JSON.stringify(t.requests[0]).includes('"plain":"' + hashes.plain), true);
+            await t.page.evaluate(() => { window.opened = []; window.open = (...args) => { window.opened.push(args); return null; }; });
+            const sharedToken = async () => {
+                await t.page.locator('#confirmare-rezervare-whatsapp').click();
+                const text = new URL((await t.page.evaluate(() => window.opened.pop()))[0]).searchParams.get('text');
+                const link = new URL(text.match(/https:\/\/\S+/)[0]);
+                assert.equal(link.origin + link.pathname, 'https://booking-context.test/rezervare/');
+                return link.searchParams.get('cod');
+            };
+            const sha = value => require('node:crypto').createHash('sha256').update(value).digest('hex');
+            assert.equal(await t.page.locator('#confirmare-rezervare-contact').isChecked(), false, 'Contact sharing is opt-in');
+            const plain = await sharedToken();
+            assert.equal(sha(plain), hashes.plain, 'The link carries the token whose digest the server stored');
+            assert.equal(JSON.stringify(t.requests).includes(plain), false, 'The token itself never left the browser');
+            await t.page.locator('#confirmare-rezervare-contact').check();
+            assert.equal(sha(await sharedToken()), hashes.contact);
+            assert.deepEqual(t.errors, []); await t.page.close();
+            console.log('PASS share links: digests go to the server, the opt-in choice picks the token in the link');
         }
         {
             const t = await setup(); await t.submit(); await t.page.locator('.btn-zi').nth(1).click();

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; img-src 'self' data: https://ndubcdwohqzgxpuiowye.supabase.co; connect-src 'self' https://ndubcdwohqzgxpuiowye.supabase.co; font-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; form-action 'none'; upgrade-insecure-requests">
+    <meta name="referrer" content="no-referrer">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- A shared booking is private: never indexed, its links are not followed. -->
+    <meta name="robots" content="noindex,nofollow,noarchive">
+    <meta name="theme-color" content="#101a14">
+    <title>Rezervare pe Spotivity</title>
+    <meta name="description" content="Detaliile unei rezervări pe Spotivity: terenul, locația, ora și prețul.">
+    <!-- Link previews (WhatsApp, Messenger, SMS apps). On Netlify the edge function
+         booking-share-preview replaces these with the court, day and time. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Spotivity">
+    <meta property="og:locale" content="ro_RO">
+    <meta property="og:title" content="Rezervare pe Spotivity">
+    <meta property="og:description" content="Vezi terenul, locația, ora și prețul rezervării.">
+    <meta property="og:image" content="https://spotivity.ro/assets/imagini/spotivity-og.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Spotivity: rezervări de terenuri de sport">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Rezervare pe Spotivity">
+    <meta name="twitter:description" content="Vezi terenul, locația, ora și prețul rezervării.">
+    <meta name="twitter:image" content="https://spotivity.ro/assets/imagini/spotivity-og.jpg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/imagini/spotivity-32.png">
+    <link rel="apple-touch-icon" href="../assets/imagini/spotivity-96.png">
+    <link rel="stylesheet" href="../css/booking-share.css?v=1">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3" integrity="sha384-dl/4LkSyQ4uEucc48NM6VDZLAjLLq9yMzZ5JLXumBq7Ld33XBof73hseOqPhO89+" crossorigin="anonymous" defer></script>
+    <script src="../js/db.js?v=3" defer></script>
+    <script src="../js/security.js?v=9" defer></script>
+    <script src="../js/sport-appearance.js?v=11" defer></script>
+    <script src="../js/booking-share.js?v=1" defer></script>
+</head>
+<body class="booking-share-page">
+    <div id="share-fundal" class="share-fundal" aria-hidden="true"></div>
+    <header class="share-antet">
+        <a id="share-acasa" class="share-logo" href="../"><img src="../assets/imagini/spotivity-96.png" alt="" width="32" height="32">Spotivity</a>
+    </header>
+    <main class="share-main">
+        <p id="share-status" class="share-status" role="status" aria-live="polite">Se încarcă rezervarea…</p>
+        <article id="share-rezervare" class="share-card" hidden>
+            <img id="share-poza" class="share-poza" alt="" hidden>
+            <p id="share-sport" class="share-eticheta"></p>
+            <h1 id="share-teren"></h1>
+            <p id="share-baza" class="share-baza" hidden></p>
+            <p id="share-stare" class="share-stare" hidden></p>
+            <dl class="share-detalii">
+                <div><dt>Data</dt><dd id="share-data"></dd></div>
+                <div><dt>Ora</dt><dd id="share-ora"></dd></div>
+                <div id="share-pret-rand"><dt>Preț</dt><dd id="share-pret"></dd></div>
+                <div id="share-locatie-rand" hidden><dt>Locație</dt><dd><a id="share-locatie" target="_blank" rel="noopener noreferrer">Deschide pe hartă</a></dd></div>
+            </dl>
+            <section id="share-contact" class="share-contact" hidden aria-labelledby="share-contact-titlu">
+                <h2 id="share-contact-titlu">Persoana de contact</h2>
+                <p id="share-contact-nume" class="share-contact-nume"></p>
+                <p class="share-actiuni-contact">
+                    <a id="share-suna" class="share-buton" hidden>Sună</a>
+                    <a id="share-whatsapp" class="share-buton" target="_blank" rel="noopener noreferrer" hidden>Scrie pe WhatsApp</a>
+                </p>
+            </section>
+            <p class="share-actiuni">
+                <a id="share-vezi-teren" class="share-buton share-principal" hidden>Vezi terenul pe Spotivity</a>
+                <a id="share-spre-site" class="share-buton" href="../">Mergi pe Spotivity</a>
+            </p>
+        </article>
+        <p id="share-eroare-actiuni" class="share-actiuni" hidden>
+            <button id="share-reincearca" type="button" class="share-buton" hidden>Încearcă din nou</button>
+            <a class="share-buton share-principal" href="../">Mergi pe Spotivity</a>
+        </p>
+    </main>
+</body>
+</html>

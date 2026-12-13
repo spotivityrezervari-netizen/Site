@@ -30,6 +30,11 @@
 /baze-sportive/*
   Cache-Control: no-cache
 
+# A shared booking (rezervare/?cod=...) is private: never cached, never indexed.
+/rezervare/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+
 /sitemap.xml
   Cache-Control: no-cache
 
