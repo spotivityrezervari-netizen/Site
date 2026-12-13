@@ -176,9 +176,11 @@ async function openBooking(page) {
         await page.locator('#modal-rezervare-vizitator').waitFor({state: 'detached'});
         await page.locator('#modal-rezervare').waitFor({state: 'hidden'});
         await page.evaluate(() => window.SpotivityNavigation?.whenSettled());
-        await page.locator('#notificare-rezervare').waitFor({state: 'visible'});
+        await page.locator('#confirmare-rezervare').waitFor({state: 'visible'});
+        await page.locator('#confirmare-rezervare-gata').click();
+        await page.locator('#confirmare-rezervare').waitFor({state: 'detached'});
         await footballPans(page, touch, 'guest booking success');
-        pass('a real guest booking confirms through Edge/SQL and immediately restores native background panning');
+        pass('a real guest booking confirms through Edge/SQL and restores native background panning once its confirmation closes');
 
         const signed = await pageFor();
         await signed.page.locator('#btn-top-cont').click();
@@ -192,9 +194,11 @@ async function openBooking(page) {
         await signed.page.locator('#buton-confirma').click();
         await signed.page.locator('#modal-rezervare').waitFor({state: 'hidden'});
         await signed.page.evaluate(() => window.SpotivityNavigation?.whenSettled());
-        await signed.page.locator('#notificare-rezervare').waitFor({state: 'visible'});
+        await signed.page.locator('#confirmare-rezervare').waitFor({state: 'visible'});
+        await signed.page.locator('#confirmare-rezervare-gata').click();
+        await signed.page.locator('#confirmare-rezervare').waitFor({state: 'detached'});
         await footballPans(signed.page, signed.touch, 'signed-in booking success');
-        pass('a real signed-in booking confirms through Edge/SQL and immediately restores native background panning');
+        pass('a real signed-in booking confirms through Edge/SQL and restores native background panning once its confirmation closes');
 
         await page.evaluate(() => {
             const wrapper = document.createElement('section'); wrapper.id = 'fixture-modal-wrapper'; wrapper.hidden = true;

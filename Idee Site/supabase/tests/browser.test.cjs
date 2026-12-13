@@ -455,6 +455,8 @@ async function openProfile(page) {
       throw error;
     }
     await page.locator('#modal-rezervare').waitFor({state:'hidden'});
+    await page.locator('#confirmare-rezervare-gata').click();
+    await page.locator('#confirmare-rezervare').waitFor({state:'detached'});
     await serial(async () => {
       await pg.exec("reset role; select set_config('request.jwt.claim.sub','',false)");
       assert.equal((await pg.query('select count(*)::int n from auth.users')).rows[0].n,4);
@@ -507,13 +509,12 @@ async function openProfile(page) {
     await page.locator('#modal-rezervare').waitFor({state:'hidden'});
     assert.equal(await page.locator('#modal-terenuri').isVisible(),false);
     assert.equal(await page.locator('#fundal-imagine-sport').evaluate(node=>node.style.opacity),'0');
-    await page.waitForFunction(()=>!document.body.classList.contains('fara-scroll'));
     assert.equal(await page.locator('.home-sport-hero').count(),sports.length);
     assert.equal(await page.locator('body').getAttribute('data-category-sport'),null);
-    const notice=page.locator('#notificare-rezervare');
+    const notice=page.locator('#confirmare-rezervare');
     await notice.waitFor({state:'visible'});
-    assert.equal(await notice.getAttribute('role'),'status');
-    assert.match(await page.locator('#notificare-rezervare-text').innerText(),/^Rezervarea este confirmată\./);
+    assert.equal(await notice.getAttribute('role'),'dialog');
+    assert.match(await page.locator('#confirmare-rezervare-email').innerText(),/^Rezervarea este confirmată\./);
     await serial(async () => {
       await pg.exec('reset role');
       const rows=(await pg.query("select * from public.rezervari where stare='activa' order by ora")).rows;
@@ -523,14 +524,16 @@ async function openProfile(page) {
     });
     assert.ok(bookingWorkflow.mail.some(mail=>mail.kind==='booking_created_client' && mail.to.email==='alice@example.test'));
     assert.ok(bookingWorkflow.mail.some(mail=>mail.kind==='booking_created_owner' && mail.record.customerEmail==='alice@example.test'));
-    assert.match(await page.locator('#notificare-rezervare-text').innerText(),/trimise serviciului de email/);
+    assert.match(await page.locator('#confirmare-rezervare-email').innerText(),/trimise serviciului de email/);
     pass('real SDK login and two-hour booking work with RLS and server pricing');
-    await page.clock.runFor(9999);
+    await page.clock.runFor(60000);
     assert.equal(await notice.isVisible(),true);
-    await page.clock.runFor(1);
-    await notice.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>document.activeElement?.id),'confirmare-rezervare-gata');
+    await page.locator('#confirmare-rezervare-gata').click();
+    await notice.waitFor({state:'detached'});
+    await page.waitForFunction(()=>!document.body.classList.contains('fara-scroll'));
     await page.clock.resume();
-    pass('successful booking restores the homepage and keeps its email status notice readable for ten seconds');
+    pass('successful booking restores the homepage and keeps its confirmation open until the person closes it');
     await chooseSlot('15:00');
     await serial(async () => {
       await pg.exec("reset role; select set_config('request.jwt.claim.sub','',false); update public.terenuri set este_activ=false where nume='Court A'");
@@ -765,6 +768,7 @@ async function openProfile(page) {
     await configuredClient.locator('.btn-ora').filter({hasText:/^10:00$/}).click();
     await configuredClient.locator('#buton-confirma').click();
     await configuredClient.locator('#modal-rezervare').waitFor({state:'hidden'});
+    await configuredClient.locator('#confirmare-rezervare-gata').click();
     await serial(async () => {
       await pg.exec('reset role');
       const reserved=(await pg.query("select * from public.rezervari where teren='Court A' and data_str=$1 and ora='10:00'",[tomorrow])).rows[0];
@@ -1176,6 +1180,7 @@ async function openProfile(page) {
     await mobile.locator('#buton-confirma').click();
     assert.equal((await footBookingResponse).status(),201);
     await mobile.locator('#modal-rezervare').waitFor({state:'hidden'});
+    await mobile.locator('#confirmare-rezervare-gata').click();
     await serial(async()=>{
       await pg.exec('reset role');
       const rows=(await pg.query("select sport,teren,client_user_id,pret_total from public.rezervari where teren='Picior Court' and data_str=$1 and ora='12:00' and stare='activa'",[tomorrow])).rows;

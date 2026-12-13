@@ -145,6 +145,60 @@
                 ? 'Rezervarea este confirmată. Emailul cu datele și linkul de anulare este în curs de trimitere.'
                 : 'Rezervarea este confirmată. Trimiterea emailului nu este configurată momentan. Contactează baza pentru anulare.';
     }
+    // After a confirmed booking: the details, the email status and a way to send
+    // the court's public page to friends. Only public data goes in the message:
+    // never the booking id or the cancellation token.
+    let confirmationDialog = null;
+    function shareMessage(details) {
+        const lines = [`Am rezervat pe Spotivity: ${summaryText(details)}.`];
+        const courtUrl = window.safeUrl?.(details.court_url) || '';
+        const location = window.safeUrl?.(details.location) || '';
+        if (courtUrl) lines.push(`Terenul: ${courtUrl}`);
+        if (location) lines.push(`Locația: ${location}`);
+        return lines.join('\n');
+    }
+    function showConfirmation(result, details = {}) {
+        confirmationDialog?.remove();
+        const dialog = mountDialog('confirmare-rezervare', 'Rezervare confirmată');
+        confirmationDialog = dialog;
+        const summary = document.createElement('p'); summary.className = 'workflow-summary'; summary.id = 'confirmare-rezervare-detalii';
+        const total = typeof details.total === 'number' && Number.isFinite(details.total) ? ` · Total: ${details.total.toLocaleString('ro-RO')} lei` : '';
+        summary.textContent = `${summaryText(details)}${total}`;
+        const email = document.createElement('p'); email.className = 'workflow-copy'; email.id = 'confirmare-rezervare-email';
+        email.textContent = notificationText(result);
+        const invite = document.createElement('p'); invite.className = 'workflow-copy';
+        invite.textContent = 'Trimite detaliile și linkul terenului celor cu care joci:';
+        const status = statusNode();
+        const message = shareMessage(details);
+        const actions = document.createElement('div'); actions.className = 'workflow-actions';
+        const button = (id, text, className, onclick) => {
+            const node = document.createElement('button'); node.type = 'button'; node.id = id; node.className = className; node.textContent = text;
+            node.addEventListener('click', onclick); return node;
+        };
+        const whatsapp = button('confirmare-rezervare-whatsapp', 'Trimite pe WhatsApp', 'workflow-secondary', () => {
+            window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+        });
+        // "sms:?&body=" is read by both Android and iOS Messages.
+        const sms = button('confirmare-rezervare-sms', 'Trimite prin mesaj (SMS)', 'workflow-secondary', () => {
+            window.location.href = `sms:?&body=${encodeURIComponent(message)}`;
+        });
+        const copy = button('confirmare-rezervare-copiaza', 'Copiază mesajul', 'workflow-secondary', async () => {
+            try {
+                await navigator.clipboard.writeText(message);
+                status.textContent = 'Mesajul a fost copiat. Îl poți lipi în orice aplicație.';
+            } catch (_) {
+                status.textContent = 'Nu am putut copia automat. Folosește butoanele WhatsApp sau SMS.';
+            }
+        });
+        copy.hidden = !navigator.clipboard?.writeText;
+        const done = button('confirmare-rezervare-gata', 'Gata', 'buton-rezervare', () => close());
+        const close = () => { if (confirmationDialog === dialog) confirmationDialog = null; dialog.remove(); };
+        dialog.onDismiss(close);
+        actions.append(whatsapp, sms, copy, done);
+        dialog.content.append(summary, email, invite, status, actions);
+        done.focus();
+        return dialog;
+    }
     function createGuest(selection, display = {}) {
         if (guestDialog) return Promise.resolve(null);
         const normalized = normalizeSelection(selection);
@@ -319,7 +373,7 @@
     }
     window.SpotivityBooking = Object.freeze({
         create(selection, { user, ...display } = {}) { return user?.id ? createOwn(selection, user) : createGuest(selection, display); },
-        cancelOwned, normalizeSelection, notificationText,
+        cancelOwned, normalizeSelection, notificationText, showConfirmation,
         pendingSelection(userId) {
             const pending = userId ? pendingOwn.get(userId) : guestAttempt?.payload && guestAttempt;
             return pending ? { ...pending.selection, hours: [...pending.selection.hours] } : null;

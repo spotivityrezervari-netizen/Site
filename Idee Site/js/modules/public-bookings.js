@@ -274,7 +274,14 @@
                         document.getElementById('modal-terenuri').style.display = 'none';
                         services.ui.resetSportBackground();
                     }
-                    services.ui.showBookingSuccess(window.SpotivityBooking.notificationText(result));
+                    if (typeof window.SpotivityBooking.showConfirmation === 'function') {
+                        let courtUrl = '';
+                        try { courtUrl = court ? window.SpotivityNavigation?.courtUrl?.(court) || '' : ''; } catch (_) { /* The message still has the booking details. */ }
+                        window.SpotivityBooking.showConfirmation(result, {
+                            court_name: court?.nume || terenCurent, day: selected.day, hours: selected.hours,
+                            total: selected.expected_total, court_url: courtUrl, location: court?.locatie || ''
+                        });
+                    } else services.ui.showBookingSuccess(window.SpotivityBooking.notificationText(result));
                     window.dispatchEvent(new CustomEvent('spotivity:booking-created', { detail: { booking_id: result.booking_id } }));
                 } catch (error) {
                     if ((state.user?.id || null) === ownerId) alert(error.message || 'Rezervarea nu a putut fi confirmată. Încearcă din nou.');
