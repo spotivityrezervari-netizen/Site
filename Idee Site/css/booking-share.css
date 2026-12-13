@@ -37,6 +37,7 @@ body.booking-share-page {
 .share-detalii > div[hidden] { display: none; }
 .share-detalii dt { color: #b9b2a2; font-size: 15px; }
 .share-detalii dd { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.share-nota { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: #b9b2a2; }
 .share-contact { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .12); }
 .share-contact h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: #b9b2a2; }
 .share-contact-nume { margin: 0 0 12px; font-size: 19px; font-weight: 700; }

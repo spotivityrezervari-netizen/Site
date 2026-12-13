@@ -80,7 +80,7 @@ const pass = name => console.log('PASS', name);
             assert.equal(new URL(await page.locator('#share-baza a').getAttribute('href')).searchParams.get('baza'), shares[ACTIVE].base_id);
             assert.equal(await page.locator('#share-data').innerText(), 'Sâmbătă, 15 iunie 2030');
             assert.equal(await page.locator('#share-ora').innerText(), '18:00–20:00 (2 ore)');
-            assert.equal(await page.locator('#share-pret').innerText(), '200 lei, cu minge · se plătește la teren');
+            assert.equal(await page.locator('#share-pret').innerText(), '200 lei, cu minge\nSe plătește la teren');
             assert.equal(await page.locator('#share-locatie').getAttribute('href'), 'https://maps.app.goo.gl/fixture');
             assert.equal(await page.locator('#share-poza').getAttribute('src'), PHOTO);
             assert.equal(await page.locator('#share-contact-nume').innerText(), 'Ion Popescu');

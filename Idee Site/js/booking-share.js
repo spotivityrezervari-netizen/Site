@@ -93,7 +93,10 @@
         state.dataset.stare = share.status || '';
         const hasPrice = typeof share.total === 'number' || (typeof share.total === 'string' && share.total !== '');
         $('share-pret-rand').hidden = !hasPrice;
-        if (hasPrice) $('share-pret').textContent = `${lei(share.total)}${share.with_ball ? ', cu minge' : ''} · se plătește la teren`;
+        if (hasPrice) {
+            const note = document.createElement('span'); note.className = 'share-nota'; note.textContent = 'Se plătește la teren';
+            $('share-pret').replaceChildren(`${lei(share.total)}${share.with_ball ? ', cu minge' : ''}`, note);
+        }
 
         const location = window.safeUrl?.(share.location) || '';
         $('share-locatie-rand').hidden = !location;
