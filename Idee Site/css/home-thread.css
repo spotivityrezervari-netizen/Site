@@ -114,13 +114,13 @@
     .fir-logo {
         --fir-size: min(200px, 52vw);
         width: var(--fir-size);
-        left: calc(72% - var(--fir-size) / 2);
+        left: min(72% - var(--fir-size) / 2, 100% - var(--fir-size)); /* never past the column */
         /* card height = 72% of the column / 1.5 (+4px frame padding above): centre on it */
         top: calc((100vw - 48px) * .24 + 4px - var(--fir-size) / 2);
         filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .45));
     }
     .pagina-publica .welcome-art { width: 72%; }
-    .pagina-publica .welcome-gallery-controls { width: 72%; }
+    .pagina-publica .welcome-gallery-controls { width: max(72%, 238px); max-width: 100%; }
     .pagina-publica .welcome-gallery-controls button { flex-basis: 34px; width: 34px; height: 40px; }
 }
 /* Phones and tablets: a lane on the left for the thread, as on desktop. The sport photos are
