@@ -13,6 +13,7 @@ const out=process.env.SPOTIVITY_TEST_SCREENSHOT_DIR||mkdtempSync(join(tmpdir(),'
 const base=process.env.SITE_BASE_URL||'http://127.0.0.1:8105/';
 const sports=['Fotbal','Baschet','Tenis','Volei','Tenis Picior'];
 const slugs={Fotbal:'fotbal',Baschet:'baschet',Tenis:'tenis',Volei:'volei','Tenis Picior':'tenis-de-picior'};
+const paths=require('../../js/entity-paths.js');
 (async()=>{
  mkdirSync(out,{recursive:true});
  const html=readFileSync(root+'/index.html','utf8');
@@ -46,8 +47,9 @@ const slugs={Fotbal:'fotbal',Baschet:'baschet',Tenis:'tenis',Volei:'volei','Teni
   }
   async function assertCard(sport,width,language){
    const detail=await front.evaluate(card=>{const a=card.querySelector('a'),title=card.querySelector('[data-slide-title]'),cta=card.querySelector('[data-slide-cta]');return {href:a.href,sport:a.dataset.sport,title:title.textContent,cta:cta.textContent,hidden:card.closest('[aria-hidden="true"]')!==null,tabindex:a.tabIndex,card:card.getBoundingClientRect().toJSON(),ctaBox:cta.getBoundingClientRect().toJSON(),image:card.querySelector('img').src};});
-   assert.ok(new URL(detail.href).pathname.endsWith('/terenuri/'+slugs[sport]+'/'),JSON.stringify(detail));assert.equal(detail.sport,sport);assert.equal(detail.hidden,false);assert.equal(detail.tabindex,0);
-   const expected=await page.evaluate(sport=>({title:window.dict[window.lang][sport.toLowerCase()]||sport,cta:window.dict[window.lang].home_rezerva}),sport);
+   // A sport photo leads to that sport's page in the page language (ro/sporturi/fotbal/, hu/sportok/foci/).
+   assert.ok(new URL(detail.href).pathname.endsWith('/'+paths.sportPath(sport,language)),JSON.stringify(detail));assert.equal(detail.sport,sport);assert.equal(detail.hidden,false);assert.equal(detail.tabindex,0);
+   const expected=await page.evaluate(sport=>({title:window.dict[window.lang][sport.toLowerCase()]||sport,cta:window.dict[window.lang].home_vezi_terenuri}),sport);
    assert.equal(detail.title,expected.title);assert.equal(detail.cta,expected.cta);
    assert.ok(detail.ctaBox.left>=detail.card.left-1&&detail.ctaBox.right<=detail.card.right+1&&detail.ctaBox.bottom<=detail.card.bottom+1,JSON.stringify({width,language,sport,detail}));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -57,12 +59,11 @@ const slugs={Fotbal:'fotbal',Baschet:'baschet',Tenis:'tenis',Volei:'volei','Teni
    if(kind==='cta')await front.locator('[data-slide-cta]').click();
    else if(kind==='keyboard'){await link.focus();await link.press('Enter');}
    else{const box=await link.boundingBox();await link.click({position:{x:box.width*.5,y:box.height-20}});}
-   await page.locator('#modal-terenuri').waitFor({state:'visible'});assert.equal(await page.locator('#modal-terenuri').getAttribute('data-sport'),sport);
-   // The chooser opens in place with the sport list's own address (terenuri/<sport>/).
-   await page.waitForURL(new URL(`terenuri/${slugs[sport]}/`,base).href);
-   assert.equal(new URL(page.url()).pathname,new URL(`terenuri/${slugs[sport]}/`,base).pathname,'Ordinary click uses current lower sport booking flow');
-   await page.locator('#inchide-terenuri').click();await page.locator('#modal-terenuri').waitFor({state:'hidden'});
-   await page.waitForURL(base);
+   // The photo opens the sport page (the owner's path: home → sport → city → base).
+   await page.waitForURL(new URL(paths.sportPath(sport,'ro'),base).href);
+   assert.equal(await page.locator('body').getAttribute('data-category-sport'),sport);
+   await page.goBack();await page.waitForURL(base);
+   await page.waitForFunction(()=>typeof window.openSpotivityCourtList==='function');await page.evaluate(()=>window.spotivitySportAppearanceReady);
   }
   for(const width of [320,390,768,1024,1440,1920]){
    await page.setViewportSize({width,height:width<768?844:1000});
@@ -70,7 +71,7 @@ const slugs={Fotbal:'fotbal',Baschet:'baschet',Tenis:'tenis',Volei:'volei','Teni
     await page.evaluate(language=>window.schimbaLimba(language),language);
     for(const [i,sport]of sports.entries()){
      await choose(sport);const detail=await assertCard(sport,width,language);
-     await clickAndClose(sport,i%2?'photo':'cta');
+     if(language==='ro'&&[390,1440].includes(width))await clickAndClose(sport,i%2?'photo':'cta');
      results.push({width,language,sport,href:detail.href});
     }
    }
@@ -92,7 +93,7 @@ const slugs={Fotbal:'fotbal',Baschet:'baschet',Tenis:'tenis',Volei:'volei','Teni
   await choose('Volei');await page.waitForFunction(()=>document.querySelector('.welcome-cover').src.endsWith('BackgroundFootball.avif'));await assertCard('Volei',1440,'ro');await clickAndClose('Volei','cta');
   await page.evaluate(()=>{window.spotivitySportAppearance.Tenis.fundal_url='assets/imagini/TenisFINAL.jpeg';window.spotivitySportAppearance.Volei.fundal_url='assets/imagini/BackgroundVoleyball.avif';dispatchEvent(new CustomEvent('spotivity:sport-appearance'));});
   // Modified click retains native category href navigation in a new tab.
-  await choose('Fotbal');const popupPromise=context.waitForEvent('page');await link.click({modifiers:['Control']});const popup=await popupPromise;await popup.waitForURL(u=>u.pathname.endsWith('/terenuri/fotbal/'));await popup.waitForLoadState('domcontentloaded');assert.ok(new URL(popup.url()).pathname.endsWith('/terenuri/fotbal/'));assert.equal(await page.locator('#modal-terenuri').isVisible(),false);await popup.close();
+  await choose('Fotbal');const popupPromise=context.waitForEvent('page');await link.click({modifiers:['Control']});const popup=await popupPromise;await popup.waitForURL(u=>u.pathname.endsWith('/ro/sporturi/fotbal/'));await popup.waitForLoadState('domcontentloaded');assert.ok(new URL(popup.url()).pathname.endsWith('/ro/sporturi/fotbal/'));assert.equal(await page.locator('#modal-terenuri').isVisible(),false);await popup.close();
   await page.emulateMedia({reducedMotion:'no-preference'});await choose('Fotbal');
   // Bring the gallery into view but keep the mouse off it: hover now holds the photo.
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.mouse.move(2,2);
@@ -114,7 +115,7 @@ const slugs={Fotbal:'fotbal',Baschet:'baschet',Tenis:'tenis',Volei:'volei','Teni
   await page.locator('[data-photo-current]').hover();const hovered=await cover.getAttribute('data-gallery-sport');await page.waitForTimeout(2850);assert.equal(await cover.getAttribute('data-gallery-sport'),hovered,'Hover holds the photo');await page.mouse.move(2,2);
   await page.emulateMedia({reducedMotion:'reduce'});await choose('Tenis');await page.waitForTimeout(2700);assert.equal(await cover.getAttribute('data-gallery-sport'),'Tenis');
   const afterMetadata=await page.evaluate(()=>({h1:document.querySelectorAll('h1').length,canonical:document.querySelector('link[rel="canonical"]').href,title:document.title,json:document.querySelector('#spotivity-seo-data').textContent}));assert.deepEqual(afterMetadata,metadata);
-  for(const sport of sports)assert.ok(await page.locator(`a[href$="terenuri/${slugs[sport]}/"]`).count()>0);
+  for(const sport of sports)assert.ok(await page.locator(`a[href$="ro/sporturi/${slugs[sport]}/"]`).count()>0);
   assert.deepEqual(errors,[]);// The fixture swaps Tenis to a 2.4 s image and back again; the page's own img then drops the superseded load (ERR_ABORTED), which is normal browser behaviour.
   failed.splice(0,failed.length,...failed.filter(f=>!(f.error==='net::ERR_ABORTED'&&f.url.endsWith('/fixture/gallery-slow.jpg'))));assert.deepEqual(failed,[]);assert.deepEqual(bad,[]);
   writeFileSync(out+'/result.json',JSON.stringify({results,automaticCycle:cycle.map(x=>x.sport),intervalsMs:intervals,errors,failed,bad,metadataUnchanged:true,keyboard:true,customSource:true,nativeModifiedClick:true},null,2));

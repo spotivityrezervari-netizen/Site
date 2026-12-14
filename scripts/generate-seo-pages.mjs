@@ -4,7 +4,8 @@ import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, unlink, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GENERATED_MARKER, SEO_PATHS, generateSeoFiles, readReviewedFile, reconcileRouteHistory } from './seo-pages.mjs';
+import { GENERATED_MARKER, MANAGED_DIRECTORIES, SEO_PATHS, generateSeoFiles, readReviewedFile, reconcileRouteHistory } from './seo-pages.mjs';
+import { loadDictionary } from './seo-dictionary.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 async function managedPages(root) {
@@ -23,9 +24,7 @@ async function managedPages(root) {
       }
     }
   }
-  await walk('terenuri');
-  await walk('teren');
-  await walk('baze-sportive');
+  for (const directory of MANAGED_DIRECTORIES) await walk(directory);
   return result;
 }
 async function writeReviewed(root, relative, content) {
@@ -45,7 +44,8 @@ async function writeReviewed(root, relative, content) {
   const handle = await open(destination, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o644);
   try { await handle.writeFile(content); } finally { await handle.close(); }
 }
-export async function generateSourcePages({ repoRoot = repositoryRoot, check = false } = {}) {
+// dictionary: the site texts for Hungarian/English pages (tests may pass their own).
+export async function generateSourcePages({ repoRoot = repositoryRoot, check = false, dictionary } = {}) {
   const template = await readReviewedFile(repoRoot, 'Idee Site/index.html');
   const catalog = JSON.parse(await readReviewedFile(repoRoot, 'scripts/seo-public-catalog.json'));
   let previousHistory;
@@ -53,7 +53,7 @@ export async function generateSourcePages({ repoRoot = repositoryRoot, check = f
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const routeHistory = reconcileRouteHistory(catalog, previousHistory);
   if (check && previousHistory && JSON.stringify(previousHistory) !== JSON.stringify(routeHistory)) throw new Error('SEO route history is stale. Run node scripts/generate-seo-pages.mjs');
-  const files = generateSeoFiles({ template, catalog, routeHistory });
+  const files = generateSeoFiles({ template, catalog, routeHistory, dictionary: dictionary ?? await loadDictionary(repoRoot) });
   const owned = await managedPages(repoRoot), obsolete = owned.filter(relative => !files.has(relative));
   const manifest = JSON.parse(await readReviewedFile(repoRoot, 'scripts/public-files.json'));
   if (manifest.version !== 1 || !Array.isArray(manifest.files) || manifest.files.some(file => typeof file !== 'string') || new Set(manifest.files).size !== manifest.files.length) throw new Error('Invalid public manifest for source generation.');
@@ -86,7 +86,7 @@ export async function generateSourcePages({ repoRoot = repositoryRoot, check = f
       if (!current.includes(GENERATED_MARKER)) throw new Error('Obsolete SEO source changed during generation.');
       await unlink(path.join(repoRoot, 'Idee Site', relative));
       let parent = path.posix.dirname(relative);
-      while (parent !== 'terenuri' && parent !== 'teren' && parent !== 'baze-sportive' && parent !== '.') {
+      while (!MANAGED_DIRECTORIES.includes(parent) && parent !== '.') {
         try { await rmdir(path.join(repoRoot, 'Idee Site', parent)); }
         catch (error) { if (['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) break; throw error; }
         parent = path.posix.dirname(parent);

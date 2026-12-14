@@ -361,13 +361,12 @@ let checks = 0;
       const dimensions = await homepage.evaluate(() => {
         const rect = id => {const r = document.getElementById(id).getBoundingClientRect(); return {left: r.left, right: r.right, width: r.width, height: r.height};};
         return {width: innerWidth, pageWidth: document.documentElement.scrollWidth, brand: rect('home-brand'), search: rect('home-nav-search'),
-          input: rect('home-nav-search-input'), submit: rect('btn-home-search'), city: rect('filtru-oras-global'), profile: rect('btn-top-cont'), menu: rect('btn-mobile-menu'),
+          input: rect('home-nav-search-input'), submit: rect('btn-home-search'), profile: rect('btn-top-cont'), menu: rect('btn-mobile-menu'),
           profileVisible: document.getElementById('btn-top-cont').getClientRects().length > 0};
       });
       assert.ok(dimensions.pageWidth <= width+1, JSON.stringify(dimensions));
       assert.ok(dimensions.search.left >= dimensions.brand.right+3 && dimensions.search.right <= width-8, JSON.stringify(dimensions));
-      assert.equal(dimensions.search.height,40);assert.equal(dimensions.city.height,40);
-      assert.ok(Math.abs(dimensions.search.width-dimensions.city.width)<.1,JSON.stringify(dimensions));
+      assert.equal(dimensions.search.height,40);
       assert.ok(dimensions.input.width >= 100 && dimensions.input.height === dimensions.search.height-2, JSON.stringify(dimensions));
       assert.ok(dimensions.submit.width >= 40 && dimensions.submit.height === dimensions.search.height-2, JSON.stringify(dimensions));
       if (width < 768) {
@@ -376,7 +375,8 @@ let checks = 0;
         assert.ok(dimensions.profile.width >= 44 && dimensions.profile.height >= 44, JSON.stringify(dimensions));
         assert.ok(dimensions.search.left-dimensions.brand.right < 25 && dimensions.profile.left-dimensions.search.right < 25 && dimensions.menu.left-dimensions.profile.right < 25, JSON.stringify(dimensions));
       }
-      await homepage.locator('#filtru-oras-global').selectOption('Reghin');
+      // The remembered city lives in the hidden global field (set by quick search or a sport page); search ignores it.
+      await homepage.locator('#filtru-oras-global').evaluate(select => { select.value = 'Reghin'; select.dispatchEvent(new Event('change', {bubbles: true})); });
       await homepage.locator('#home-nav-search-input').fill('tenis bucuresti');
       assert.equal(await homepage.locator('#modal-cautare-terenuri').isVisible(), false);
       await homepage.locator('#home-nav-search-input').press('Enter');

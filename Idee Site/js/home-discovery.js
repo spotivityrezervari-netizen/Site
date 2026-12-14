@@ -44,7 +44,7 @@
         let bookingBusy = false, previousFocus = null;
         const isOpen = () => modal.style.display === 'flex';
         const translatedSport = court => window.dict?.[window.lang]?.[window.normalizeSportName(court.sport).toLowerCase()] || court.sport;
-        // A city page (terenuri/<sport>/<oras>/) shows only its own city until
+        // A city page (ro/<oras>/<sport>/) shows only its own city until
         // the visitor picks another city in the header filter.
         const pageCity = document.body.dataset.categoryCity || '';
         let visitorChoseCity = false;
@@ -82,7 +82,7 @@
                 robotsBefore = null; searchPath = null;
                 return;
             }
-            // The search over every court lives at terenuri/ (the generated
+            // The search over every court lives at ro/sporturi/ (the generated
             // all-courts page); the navigation module owns that history entry,
             // its metadata and robots (?q= results stay noindex).
             const navigation = window.SpotivityNavigation;
@@ -143,8 +143,10 @@
             if (bookingBusy) card.setAttribute('aria-disabled', 'true');
             card.setAttribute('aria-label', `${t('reserve')} ${court.nume}, ${translatedSport(court)}, ${cityName(court.oras)}`);
             const image = node('img', 'home-court-photo');
-            image.src = window.spotivityPhotoUrl?.(court.poza, 480) || window.appAssetUrl('assets/imagini/spotivity-256.webp');
-            image.alt = '';
+            const photo = window.spotivityPhotoUrl?.(court.poza, 480);
+            image.src = photo || window.appAssetUrl('assets/imagini/spotivity-256.webp');
+            // A real court photo is described for image search; the logo fallback is decorative.
+            image.alt = photo ? `${court.nume} – ${translatedSport(court)}, ${cityName(court.oras)}` : '';
             image.width = 240; image.height = 160; image.loading = 'lazy'; image.decoding = 'async';
             image.addEventListener('error', () => { image.remove(); }, { once: true });
             const details = node('span', 'home-court-details');

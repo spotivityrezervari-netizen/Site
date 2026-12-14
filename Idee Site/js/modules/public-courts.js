@@ -28,7 +28,8 @@
             if (!selectOras) return;
             let selectedCity = selectOras.value || 'ALL';
             if (!citiesInitialized) {
-                try { selectedCity = window.sessionStorage.getItem('spotivity-city') || selectedCity; }
+                // The last city the visitor chose is preselected on the next visit.
+                try { selectedCity = window.localStorage.getItem('spotivity-city') || selectedCity; }
                 catch { /* The filter still works if browser storage is disabled. */ }
             }
 
@@ -41,7 +42,7 @@
             });
 
             selectOras.innerHTML = html;
-            // A city page (terenuri/<sport>/<oras>/) starts filtered on its own city.
+            // A city page (ro/<oras>/<sport>/) starts filtered on its own city.
             const pageCity = document.body.dataset.categoryCity;
             const citySlug = window.SpotivityEntityPaths?.citySlug;
             if (!citiesInitialized && pageCity && citySlug) {
@@ -233,7 +234,7 @@
             document.getElementById('filtru-oras-global')?.addEventListener('change', event => {
                 // Remember only the visitor's own choice, not a list refresh or city-page preset.
                 if (event.spotivityPreset) return;
-                try { window.sessionStorage.setItem('spotivity-city', event.target.value); }
+                try { window.localStorage.setItem('spotivity-city', event.target.value); }
                 catch { /* Navigating by sport remains available without storage. */ }
             });
             document.getElementById('filtru-nume')?.addEventListener('input', () => {

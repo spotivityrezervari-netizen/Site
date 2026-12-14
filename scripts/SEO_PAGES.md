@@ -1,5 +1,65 @@
 # Public sport, court and sports-base pages
 
+## Current layout: RO, HU and EN pages (2026-12-14)
+
+This section replaces the older address rules further down (they are kept as
+history: `terenuri/<sport>/`, `teren/...`, `baze-sportive/...`, `app.html` and the
+Netlify rewrites no longer exist as pages; the old addresses are 301 aliases).
+
+The owner's brief (`SPOTIVITY_SEO.docx`, WhatsApp) and decisions:
+
+- Addresses, with the base under its city:
+
+  | What | Romanian | Hungarian | English |
+  |---|---|---|---|
+  | home | `/` | `/hu/` | `/en/` |
+  | all sports | `/ro/sporturi/` | `/hu/sportok/` | `/en/sports/` |
+  | one sport | `/ro/sporturi/fotbal/` | `/hu/sportok/foci/` | `/en/sports/football/` |
+  | city | `/ro/targu-mures/` | `/hu/marosvasarhely/` | `/en/targu-mures/` |
+  | city + sport | `/ro/targu-mures/fotbal/` | `/hu/marosvasarhely/foci/` | `/en/targu-mures/football/` |
+  | base | `/ro/targu-mures/transil/` | `/hu/marosvasarhely/transil/` | `/en/targu-mures/transil/` |
+  | court in a base | `/ro/targu-mures/transil/teren-1/` | same pattern | same pattern |
+  | court without a base | `/ro/<city>/<court>/` | same pattern | same pattern |
+  | guides (RO only) | `/ro/blog/`, `/ro/blog/<slug>/` | - | - |
+  | "Povestea noastră" (draft, `noindex`, not in the sitemap or menu) | `/ro/povestea-noastra/` | - | - |
+
+- Every page has `<html lang>`, a canonical URL, `hreflang` alternates for ro, hu,
+  en and `x-default`, `og:locale`, one H1, descriptive `alt` text and JSON-LD in
+  its language. The sitemap lists every indexable page with `xhtml:link` alternates.
+- Slugs are unique per parent and get `-2`, `-3` when two names collide.
+  `seo-route-history.json` (version 2) keeps every address a court, base or city
+  ever had; old ones become 301 aliases (`_redirects` on Netlify, an alias page
+  with `noindex` and a canonical tag on GitHub Pages).
+- Only cities that have published courts get links; "în curând" cities are never linked.
+- The home page has no top bar any more. The language choice is in the 3-line
+  menu, the header (RO/HU/EN) and the footer. The hero has a quick search
+  (sport + city) that goes to the city-sport, city, sport or sports page.
+- Sport pages have a city chooser, "Locația mea" (the browser's location, used
+  only on the device to pick the nearest city with courts; `Permissions-Policy:
+  geolocation=(self)`), and they remember the chosen city in `localStorage`
+  (`spotivity-city`, described in `cookies.html` and `confidentialitate.html`).
+- Base pages show the cover, profile photo, description, facilities (migration
+  058, keys in `FACILITIES` in `scripts/seo-content.mjs`) and up to 8 gallery
+  photos, and the JSON-LD gets `amenityFeature` and `image`.
+- New courts or bases that have no generated page yet use `?teren=<id>` /
+  `?baza=<id>` on the language home (`noindex`), until the next build.
+
+Files: `scripts/seo-pages.mjs` (routes and pages), `scripts/seo-content.mjs`
+(all texts in three languages; `SHELL_TEXT` translates the shared page shell),
+`scripts/seo-dictionary.mjs`, `js/entity-paths.js` (slugs, shared by browser and
+Node), `js/page-controls.js` (quick search, city chooser, "Locația mea"),
+`css/seo-controls.css`, `js/seo-route-index.js` (generated: version 3, ids to
+addresses in three languages, plus cities with coordinates).
+
+The Hungarian and English texts were written by Claude; a Hungarian speaker
+should read them before launch (`DE-FACUT.md`). Admin windows stay in Romanian.
+
+Tests: `scripts/tests/seo-pages.test.mjs`, `seo-data.test.mjs`,
+`entity-paths.test.mjs`, and the browser tests `seo-multilingual-browser`,
+`seo-schema-browser`, `entity-navigation-browser`, `home-gallery-browser`.
+
+## History (before 2026-12-14)
+
 `Idee Site/index.html` is the shared application shell. Its five sport sections
 generate the category pages under `Idee Site/terenuri/`. Every published public
 court and sports base also has an ordinary static HTML page with its own title,

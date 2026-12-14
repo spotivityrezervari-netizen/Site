@@ -23,14 +23,12 @@ function parseHeaders(source){
   return rules;
 }
 function parseRedirects(source){
-  const routes=new Map(),safe=/^\/(?:terenuri|teren|baze-sportive)\/[a-z0-9/-]+\/?$/;
-  // Non-forced 200 rewrites to the app shell, which Netlify applies only when
-  // no file exists at the requested path.
+  // Old addresses (terenuri/, teren/, baze-sportive/, renamed slugs) and the
+  // current pages: "/" and /ro/…, /hu/…, /en/… .
+  const routes=new Map(),safe=/^\/(?:(?:terenuri|teren|baze-sportive|ro|hu|en)(?:\/[a-z0-9-]+)*\/?)?$/;
   routes.rewrites=[];
   for(const line of source.split(/\r?\n/)){
     if(!line.trim()||line.trimStart().startsWith('#'))continue;
-    const rewrite=line.trim().match(/^(\/(?:terenuri|teren|baze-sportive)(?:\/:[a-z]+)+)\s+\/app\.html\s+200$/);
-    if(rewrite){routes.rewrites.push(new RegExp('^'+rewrite[1].replace(/:[a-z]+/g,'[^/]+')+'/?$'));continue;}
     const match=line.trim().match(/^(\S+)\s+(\S+)\s+301!$/);
     if(!match||!safe.test(match[1])||!safe.test(match[2])||routes.has(match[1]))throw new Error('Invalid reviewed alias redirect');
     routes.set(match[1],match[2]);

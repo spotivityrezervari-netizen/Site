@@ -50,11 +50,42 @@
             window.dispatchEvent(new CustomEvent('spotivity:base-updated', { detail: update }));
         }
     }));
-    const photosSaving = () => photoEditors.some(editor => editor.isSaving());
-    const renderPhotoControls = () => photoEditors.forEach(editor => editor.renderControls());
-    const renderPhoto = () => photoEditors.forEach(editor => editor.render());
-    const cancelPhotoOperation = () => photoEditors.forEach(editor => editor.cancel());
-    const photoStatus = message => photoEditors.forEach(editor => editor.status(message));
+    // Gallery (058): saved photo by photo, like the cover and profile photo.
+    const galleryEditor = window.createSportsBaseGalleryEditor({
+        getContext: photoContext,
+        isBusy: () => saving || photosSaving(),
+        onStateChange: () => setSaving(saving),
+        onSaved: update => {
+            bases = bases.map(base => base.id === update.id ? { ...base, ...update } : base);
+            window.dispatchEvent(new CustomEvent('spotivity:base-updated', { detail: update }));
+        }
+    });
+    const mediaEditors = [...photoEditors, galleryEditor];
+    const photosSaving = () => mediaEditors.some(editor => editor.isSaving());
+    const renderPhotoControls = () => mediaEditors.forEach(editor => editor.renderControls());
+    const renderPhoto = () => mediaEditors.forEach(editor => editor.render());
+    const cancelPhotoOperation = () => mediaEditors.forEach(editor => editor.cancel());
+    const photoStatus = message => mediaEditors.forEach(editor => editor.status(message));
+
+    // Facilities (058) are saved with the description. Before 058 the field does not exist and stays hidden.
+    const facilitiesAvailable = base => Array.isArray(base?.facilitati);
+    function renderFacilities(base) {
+        const section = byId('admin-baza-facilities-section');
+        const ready = base ? facilitiesAvailable(base) : bases.some(facilitiesAvailable);
+        section.hidden = !ready;
+        const chosen = new Set(base?.facilitati || []);
+        byId('baza-facilitati').replaceChildren(...window.SPOTIVITY_BASE_FACILITIES.map(([key, label]) => {
+            const row = document.createElement('label');
+            row.className = 'admin-baza-check';
+            const input = document.createElement('input');
+            input.type = 'checkbox'; input.dataset.facility = key; input.checked = chosen.has(key);
+            const text = document.createElement('span'); text.textContent = label;
+            row.append(input, text);
+            return row;
+        }));
+    }
+    const chosenFacilities = () => byId('admin-baza-facilities-section').hidden ? null
+        : Array.from(byId('baza-facilitati').querySelectorAll('input[data-facility]:checked'), input => input.dataset.facility);
 
     function baseOptions() {
         const select = byId('teren-baza');
@@ -94,7 +125,7 @@
 
     function renderDirectory() {
         byId('btn-baza-noua').hidden = !role?.isSuper;
-        byId('admin-baze-access-hint').textContent = role?.isSuper ? 'Descrieri, fotografii, terenuri și permisiuni' : 'Descrierile și fotografiile bazelor la care ai acces';
+        byId('admin-baze-access-hint').textContent = role?.isSuper ? 'Descrieri, fotografii, terenuri și permisiuni' : 'Descrierile, fotografiile și facilitățile bazelor la care ai acces';
         byId('admin-baze-list').innerHTML = bases.length ? bases.map(base => `
             <button type="button" class="admin-base-card" data-edit-base="${esc(base.id)}">
                 <strong>${esc(base.nume)}</strong>
@@ -164,6 +195,7 @@
         byId('baza-descriere').value = base?.descriere || '';
         byId('baza-descriere').setAttribute('aria-label', `Descriere ${base?.nume || 'bază sportivă'}`);
         byId('baza-activa').checked = base?.este_activa !== false;
+        renderFacilities(base);
         for (const field of ['baza-nume', 'baza-oras', 'baza-activa']) byId(field).disabled = !role.isSuper;
         for (const section of ['admin-baza-structura', 'admin-baza-terenuri-section', 'admin-baza-admini-section']) byId(section).hidden = !role.isSuper;
         byId('baza-terenuri').replaceChildren();
@@ -223,6 +255,7 @@
         const city = byId('baza-oras').value.trim();
         if (role.isSuper && (!name || !city)) return status('Completează numele bazei și orașul.', true);
         if (!role.isSuper && !editingId) return;
+        const facilities = chosenFacilities();
         setSaving(true);
         status('');
         try {
@@ -238,12 +271,19 @@
                     p_admin_ids: Array.from(byId('baza-admini').querySelectorAll('input:checked'), input => input.dataset.baseAdminId)
                 });
             } else {
-                result = await db.from('baze_sportive').update({ descriere: description }).eq('id', editingId).select('id');
+                result = await db.from('baze_sportive').update(facilities ? { descriere: description, facilitati: facilities } : { descriere: description }).eq('id', editingId).select('id');
             }
             if (!sameEditor()) return;
             if (result.error) throw new Error('Salvarea a eșuat. Verifică permisiunile și reîncarcă baza înainte de a încerca din nou.');
             if (!result.data || (!role.isSuper && result.data.length !== 1)) throw new Error('Baza nu mai poate fi modificată. Permisiunea poate fi retrasă; reîncarcă lista.');
-            window.dispatchEvent(new CustomEvent('spotivity:base-updated', { detail: { id: editingId || result.data, descriere: description } }));
+            const savedId = editingId || result.data;
+            // The superadmin RPC predates 058, so facilities follow as a second, guarded update.
+            if (role.isSuper && facilities) {
+                const extra = await db.from('baze_sportive').update({ facilitati: facilities }).eq('id', savedId).select('id');
+                if (!sameEditor()) return;
+                if (extra.error || extra.data?.length !== 1) throw new Error('Baza a fost salvată, dar facilitățile nu. Reîncarcă baza și încearcă din nou.');
+            }
+            window.dispatchEvent(new CustomEvent('spotivity:base-updated', { detail: facilities ? { id: savedId, descriere: description, facilitati: facilities } : { id: savedId, descriere: description } }));
             const success = role.isSuper ? 'Baza sportivă a fost salvată.' : 'Descrierea a fost salvată.';
             showDirectory();
             status(success);
@@ -287,7 +327,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         new MutationObserver(() => {
-            if (byId('modal-baze-admin').style.display !== 'flex' && photoEditors.some(editor => editor.hasPending())) {
+            if (byId('modal-baze-admin').style.display !== 'flex' && (photoEditors.some(editor => editor.hasPending()) || galleryEditor.isSaving())) {
                 editorGeneration++;
                 cancelPhotoOperation();
                 renderPhoto();
@@ -298,7 +338,7 @@
         byId('btn-inapoi-baze').addEventListener('click', () => { showDirectory(); status(''); refresh(); });
         byId('btn-inchide-baze-admin').addEventListener('click', close);
         byId('admin-baza-form').addEventListener('submit', save);
-        photoEditors.forEach(editor => editor.mount());
+        mediaEditors.forEach(editor => editor.mount());
         byId('admin-baze-list').addEventListener('click', event => {
             const button = event.target.closest('[data-edit-base]');
             if (button) showEditor(button.dataset.editBase);

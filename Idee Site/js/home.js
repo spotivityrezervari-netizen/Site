@@ -52,7 +52,7 @@
             }
         });
         const desktop = window.matchMedia('(min-width: 768px)');
-        const backgroundRegions = ['home-city-region', 'home-main', 'home-footer']
+        const backgroundRegions = ['home-main', 'home-footer']
             .map(id => document.getElementById(id)).filter(Boolean);
         let previousFocus = null;
         let previousScroll = 0;

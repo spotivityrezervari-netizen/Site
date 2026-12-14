@@ -20,7 +20,10 @@ const pagesRoot = 'https://spotivityrezervari-netizen.github.io/Site/Idee%20Site
 const headings = {ro: 'Spotivity', hu: 'Spotivity', en: 'Spotivity'};
 const taglines = {ro: 'Locația perfectă pentru activitatea dorită', hu: 'A tökéletes helyszín a kívánt tevékenységhez', en: 'The perfect place for the activity you want'};
 const cleanCity = value => value.trim().replace(/\.+$/, '');
-const courtRoute = court => paths.courtPath(court, baseById.get(String(court.baza_sportiva_id)));
+// Addresses come from the generated route index (ro/<oras>/<baza>/<teren>/ and the hu/en versions).
+const routeIndex = JSON.parse(readFileSync(join(directory, 'js/seo-route-index.js'), 'utf8').match(/= (\{.*\});/)[1]);
+const courtRoute = (court, language = 'ro') => routeIndex.courts[String(court.id)][language];
+const baseRoute = (base, language = 'ro') => routeIndex.bases[String(base.id)][language];
 const hasType = (node, type) => [node['@type']].flat().includes(type);
 let checks = 0;
 const pass = message => { checks++; console.log('PASS', message); };
@@ -50,7 +53,7 @@ function assertGraph(graph, descriptor, baseUrl, title) {
         assert.equal(crumbs[0]['@id'], canonical+'#breadcrumb');
         assert.deepEqual(page.breadcrumb, {'@id': crumbs[0]['@id']});
         const items = crumbs[0].itemListElement;
-        assert.equal(items[0].item, baseUrl);
+        assert.equal(items[0].item, new URL(paths.homePath(descriptor.language), baseUrl).href, 'Breadcrumbs start at the home of the page language');
         assert.equal(items.at(-1).item, canonical);
         assert.deepEqual(items.map(item => item.position), items.map((_, index) => index+1));
         assert.ok(items.every(item => item['@type'] === 'ListItem' && typeof item.name === 'string' && item.name.trim()));
@@ -63,11 +66,11 @@ function assertGraph(graph, descriptor, baseUrl, title) {
         assert.equal(place['@type'], descriptor.kind === 'court' ? 'Place' : 'SportsActivityLocation');
         assert.equal(place.name, entity.nume);
         assert.equal(place.url, canonical);
-        assert.deepEqual(place.address, {'@type': 'PostalAddress', addressLocality: cleanCity(entity.oras)});
+        assert.deepEqual(place.address, {'@type': 'PostalAddress', addressLocality: cleanCity(entity.oras), addressCountry: 'RO'});
         assert.deepEqual(page.mainEntity, {'@id': place['@id']});
         if (descriptor.kind === 'court' && entity.baza_sportiva_id) {
             const base = baseById.get(String(entity.baza_sportiva_id));
-            if (base) assert.deepEqual(place.containedInPlace, {'@id': new URL(paths.basePath(base), baseUrl).href+'#place'});
+            if (base) assert.deepEqual(place.containedInPlace, {'@id': new URL(baseRoute(base, descriptor.language), baseUrl).href+'#place'});
         }
     } else {
         assert.equal(places.length, 0, 'Home and sport graphs never impersonate a court or sports base');
@@ -76,8 +79,9 @@ function assertGraph(graph, descriptor, baseUrl, title) {
     // Every public URL in the graph must belong to this exact deployment root.
     const visit = (value, key) => {
         if (typeof value === 'string') {
-            if (value.startsWith('https://') && key !== '@context') assert.ok(value.startsWith(baseUrl), value);
-        } else if (Array.isArray(value)) value.forEach(item => visit(item));
+            // The organization's Instagram profile and public storage photos are the only outside addresses.
+            if (value.startsWith('https://') && key !== '@context' && key !== 'sameAs' && !value.startsWith('https://ndubcdwohqzgxpuiowye.supabase.co/storage/v1/object/public/')) assert.ok(value.startsWith(baseUrl), value);
+        } else if (Array.isArray(value)) value.forEach(item => visit(item, key));
         else if (value && typeof value === 'object') for (const [name, item] of Object.entries(value)) {
             assert.ok(!['aggregateRating', 'review', 'geo', 'openingHours', 'telephone', 'streetAddress', 'postalCode', 'offers'].includes(name), 'No unpublished '+name);
             visit(item, name);
@@ -86,7 +90,7 @@ function assertGraph(graph, descriptor, baseUrl, title) {
     visit(graph);
     for (const place of places) {
         assert.ok(typeof place.name === 'string' && place.name.trim());
-        assert.deepEqual(Object.keys(place.address).sort(), ['@type', 'addressLocality']);
+        assert.deepEqual(Object.keys(place.address).sort(), ['@type', 'addressCountry', 'addressLocality']);
     }
 }
 
@@ -119,10 +123,13 @@ async function seed(fixture) {
 (async () => {
     const {SPORTS} = await import('../../../scripts/seo-pages.mjs');
     const descriptors = [
-        {kind: 'home', route: ''},
-        ...SPORTS.map(({sport, slug}) => ({kind: 'sport', sport, route: `terenuri/${slug}/`})),
-        ...catalog.courts.map(court => ({kind: 'court', court, route: courtRoute(court)})),
-        ...catalog.bases.map(base => ({kind: 'base', base, route: paths.basePath(base)}))
+        {kind: 'home', route: '', language: 'ro'}, {kind: 'home', route: 'hu/', language: 'hu'}, {kind: 'home', route: 'en/', language: 'en'},
+        ...SPORTS.map(({sport}) => ({kind: 'sport', sport, route: paths.sportPath(sport, 'ro'), language: 'ro'})),
+        ...SPORTS.map(({sport}) => ({kind: 'sport', sport, route: paths.sportPath(sport, 'hu'), language: 'hu'})),
+        ...catalog.courts.map(court => ({kind: 'court', court, route: courtRoute(court), language: 'ro'})),
+        ...catalog.courts.slice(0, 2).map(court => ({kind: 'court', court, route: courtRoute(court, 'en'), language: 'en'})),
+        ...catalog.bases.map(base => ({kind: 'base', base, route: baseRoute(base), language: 'ro'})),
+        ...catalog.bases.map(base => ({kind: 'base', base, route: baseRoute(base, 'hu'), language: 'hu'}))
     ];
     const servers = [], contexts = [];
     let browser, fixture;
@@ -157,11 +164,13 @@ async function seed(fixture) {
             }
             assert.equal(await document.locator('h1').count(), 1, url);
             assert.equal(await document.locator('section[data-home-intro].home-intro').count(), descriptor.kind === 'home' ? 1 : 0);
+            assert.equal(await document.locator('html').getAttribute('lang'), descriptor.language);
             if (descriptor.kind === 'home') {
-                assert.equal((await document.locator('h1').textContent()).trim(), headings.ro);
+                assert.equal((await document.locator('h1').textContent()).trim(), headings[descriptor.language]);
                 assert.equal(await document.locator('#home-title-fotbal').evaluate(node => node.tagName), 'H2');
-                assert.equal(await document.locator('button.card-sport[data-sport]').count(), SPORTS.length);
+                assert.equal(await document.locator('a.home-sport-link[data-sport-page]').count(), SPORTS.length, 'Each sport section links its sport page');
             }
+            if (descriptor.kind === 'sport') assert.equal(await document.locator('button.card-sport[data-sport]').count(), 1);
             const canonical = new URL(descriptor.route, hosted.canonicalRoot).href;
             assert.equal(await document.locator('link[rel="canonical"]').getAttribute('href'), canonical);
             assertGraph(JSON.parse(await graphText(document)), descriptor, hosted.canonicalRoot, await document.title());
@@ -173,7 +182,7 @@ async function seed(fixture) {
         // must keep attacker text inside the inert JSON data element.
         const injection = '</script><script id="seo-untrusted-execution">window.__seoInjected=1</script><img id="seo-untrusted-image" src=x onerror="window.__seoInjected=2"> & \u2028\u2029 public text';
         const maliciousCourt = {...catalog.courts[0], nume: injection};
-        const maliciousGraph = seo.graphFor({baseUrl: productionRoot, kind: 'court', court: maliciousCourt, route: courtRoute(catalog.courts[0])});
+        const maliciousGraph = seo.graphFor({baseUrl: productionRoot, kind: 'court', route: courtRoute(catalog.courts[0]), place: {name: maliciousCourt.nume, city: maliciousCourt.oras}});
         const probeContext = await browser.newContext(); contexts.push(probeContext);
         const probe = await probeContext.newPage();
         await probe.setContent('<!doctype html><html><head>'+seo.script(maliciousGraph)+'</head><body><p>JSON-LD serialization probe</p></body></html>');
@@ -212,14 +221,16 @@ async function seed(fixture) {
             for (const width of [320, 390, 768, 1440]) {
                 await page.setViewportSize({width, height: 844});
                 for (const [language, heading] of Object.entries(headings)) {
-                    await page.locator('#btn-lang-'+language).click();
+                    await page.goto(new URL(paths.homePath(language), hosted.server.url).href, {waitUntil: 'networkidle'}); await ready(page);
                     assert.equal(await page.locator('h1').count(), 1);
                     assert.equal((await page.locator('h1').textContent()).trim(), heading);
                     assert.equal(await page.locator('.welcome-tagline').innerText(), taglines[language]);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1), `Homepage fits ${width}px in ${language}`);
                 }
-                await page.locator('#btn-lang-ro').click();
                 for (const {sport} of SPORTS) {
+                    const sportUrl = new URL(paths.sportPath(sport, 'ro'), hosted.server.url).href;
+                    await page.goto(sportUrl, {waitUntil: 'networkidle'}); await ready(page);
+                    const sportGraph = await graphText(page);
                     const entry = page.locator(`button.card-sport[data-sport="${sport}"]`);
                     await entry.scrollIntoViewIfNeeded();
                     await entry.evaluate(button=>button.addEventListener('pointerdown',()=>{window.__pickerScrollBefore=scrollY;},{once:true}));
@@ -227,23 +238,24 @@ async function seed(fixture) {
                     const before = await page.evaluate(() => window.__pickerScrollBefore);
                     await page.locator('#modal-terenuri').waitFor({state: 'visible'});
                     await page.waitForFunction(() => document.body.classList.contains('fara-scroll'));
-                    // Same document, with the list's own address (terenuri/<sport>/).
-                    const slug = SPORTS.find(item => item.sport === sport).slug;
-                    await page.waitForURL(new URL(`terenuri/${slug}/`, hosted.server.url).href);
-                    assert.ok(page.url().endsWith(`terenuri/${slug}/`), sport+' opens its picker before navigation');
-                    assert.equal(await graphText(page), originalGraph, 'Picker keeps the homepage graph');
+                    // Same document and the sport page's own address.
+                    assert.equal(page.url(), sportUrl, sport+' opens its picker in place');
+                    assert.equal(await graphText(page), sportGraph, 'Picker keeps the sport page graph');
                     await page.mouse.wheel(0, 280); await page.waitForTimeout(80);
                     assert.ok(Math.abs((await page.evaluate(() => scrollY))-before) <= 1, `${sport} picker locks scroll at ${width}px`);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1), `Picker fits ${width}px`);
                     await closeModal(page, 'modal-terenuri');
                     await page.waitForFunction(() => !document.body.classList.contains('fara-scroll'));
-                    await page.waitForURL(hosted.server.url);
+                    assert.equal(page.url(), sportUrl);
                     assert.ok(Math.abs((await page.evaluate(() => scrollY))-before) <= 1, `${sport} picker restores scroll at ${width}px`);
                 }
             }
+            await page.setViewportSize({width: 390, height: 844});
+            await page.goto(hosted.server.url, {waitUntil: 'networkidle'}); await ready(page);
+            assert.equal(await graphText(page), originalGraph);
             // Each real entity replaces the homepage graph while its modal is
             // active, then Close restores the exact original document graph.
-            for (const descriptor of descriptors.filter(item => item.kind === 'court' || item.kind === 'base')) {
+            for (const descriptor of descriptors.filter(item => (item.kind === 'court' || item.kind === 'base') && item.language === 'ro')) {
                 const entity = descriptor[descriptor.kind];
                 await page.evaluate(({kind, id}) => kind === 'court' ? window.openCourtReservation(id) : window.openSportsBases(id), {kind: descriptor.kind, id: entity.id});
                 const modal = descriptor.kind === 'court' ? 'modal-rezervare' : 'modal-baze-sportive';
@@ -253,7 +265,7 @@ async function seed(fixture) {
                 await closeModal(page, modal); await page.waitForURL(hosted.server.url);
                 assert.equal(await graphText(page), originalGraph, 'Close restores the source graph exactly');
             }
-            const court = catalog.courts[0], descriptor = {kind: 'court', court, route: courtRoute(court)};
+            const court = catalog.courts[0], descriptor = {kind: 'court', court, route: courtRoute(court), language: 'ro'};
             await page.evaluate(id => window.openCourtReservation(id), court.id);
             await page.locator('#modal-rezervare').waitFor({state: 'visible'}); await settled(page);
             const selectedGraph = await graphText(page);

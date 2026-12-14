@@ -4,7 +4,8 @@ import { constants } from 'node:fs';
 import { lstat, open, mkdir, mkdtemp, rm, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SEO_PATHS, seoPaths as reviewedSeoPaths, generateSeoFiles, productionHome, PRODUCTION_BASE_URL, reconcileRouteHistory, netlifyAliasRedirects, APP_SHELL_PATH, NETLIFY_APP_REWRITES, productionAppShell } from './seo-pages.mjs';
+import { SEO_PATHS, seoPaths as reviewedSeoPaths, generateSeoFiles, productionHome, PRODUCTION_BASE_URL, reconcileRouteHistory, netlifyAliasRedirects } from './seo-pages.mjs';
+import { loadDictionary } from './seo-dictionary.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 404.html is the reviewed static "page not found" screen (no scripts) served by Netlify.
@@ -53,7 +54,7 @@ function assertLocalAsset(relative, reference, files) {
   if (!files.has(resolved)) throw new Error(`Referenced browser asset is not in the public manifest: ${relative} -> ${resolved}`);
 }
 
-export async function buildPublic({ repoRoot = repositoryRoot } = {}) {
+export async function buildPublic({ repoRoot = repositoryRoot, dictionary: providedDictionary } = {}) {
   repoRoot = path.resolve(repoRoot);
   const rootStat = await lstat(repoRoot);
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new Error('Repository root must be a real directory.');
@@ -94,13 +95,14 @@ export async function buildPublic({ repoRoot = repositoryRoot } = {}) {
   if (includesSeo) {
     if (expectedSeoPaths.some(relative => !files.has(relative))) throw new Error('Public manifest must include the complete reviewed SEO route set.');
     const template = (await readRegularFile(repoRoot, 'Idee Site/index.html')).toString('utf8');
-    const pagesSource = generateSeoFiles({ template, catalog, routeHistory });
+    const dictionary = providedDictionary ?? await loadDictionary(repoRoot);
+    const pagesSource = generateSeoFiles({ template, catalog, routeHistory, dictionary });
     for (const [relative, expected] of pagesSource) {
       const source = await readRegularFile(repoRoot, `Idee Site/${relative}`);
       assertNoPrivateMaterial(relative, source.toString('utf8'));
       if (source.toString('utf8') !== expected) throw new Error(`Generated SEO source is stale: ${relative}. Run node scripts/generate-seo-pages.mjs`);
     }
-    generated = generateSeoFiles({ template, catalog, routeHistory, baseUrl: PRODUCTION_BASE_URL });
+    generated = generateSeoFiles({ template, catalog, routeHistory, baseUrl: PRODUCTION_BASE_URL, dictionary });
   }
   const entries = [];
   for (const relative of files) {
@@ -126,18 +128,10 @@ export async function buildPublic({ repoRoot = repositoryRoot } = {}) {
   assertNoPrivateMaterial('_headers', headers.toString('utf8'));
   entries.push(['_headers', headers]);
   if (includesSeo) {
-    // App shell for court/base/city addresses created after this build. Its
-    // root-absolute references are checked against the manifest like any page.
-    if (files.has(APP_SHELL_PATH)) throw new Error('The production app shell path is reserved.');
-    const shell = productionAppShell((await readRegularFile(repoRoot, 'Idee Site/index.html')).toString('utf8'));
-    assertNoPrivateMaterial(APP_SHELL_PATH, shell);
-    for (const tag of shell.matchAll(/<(?:script|link|img)\b[^>]*>/gi)) {
-      for (const attribute of tag[0].matchAll(/\b(?:src|href)\s*=\s*["']([^"']*)["']/gi)) assertLocalAsset(APP_SHELL_PATH, attribute[1], files);
-    }
-    entries.push([APP_SHELL_PATH, Buffer.from(shell)]);
-    // Aliases (301!) first; the non-forced rewrites only answer missing files.
-    const redirects = netlifyAliasRedirects(catalog, routeHistory) + NETLIFY_APP_REWRITES.join('\n') + '\n';
-    entries.push(['_redirects', Buffer.from(redirects.replace(/^\n+/, ''))]);
+    // Old and renamed addresses answer with a forced one-hop 301. A court or
+    // base added after this build uses its ?teren= / ?baza= link until the
+    // next deploy regenerates the pages, so no catch-all rewrite is needed.
+    entries.push(['_redirects', Buffer.from(netlifyAliasRedirects(catalog, routeHistory).replace(/^\n+/, ''))]);
   }
 
   const destination = path.join(repoRoot, 'dist');

@@ -2,6 +2,17 @@
 
 Actualizare 8 noiembrie: migrarea 032 este aplicată; chatul administrativ și notificările sale sunt numai pentru administratorii alocați, fără fallback către superadmin. Vezi [CHAT_ADMINISTRATORI.md](CHAT_ADMINISTRATORI.md).
 
+## 058 — facilitățile și galeria bazei (APLICATĂ pe 14.12.2026, verificată)
+
+[058_base_facilities_gallery.sql](058_base_facilities_gallery.sql), scrisă pe 14.12.2026 pentru paginile noi ale bazelor (SEO):
+- `baze_sportive.facilitati text[]`: doar cheile cunoscute (`vestiare`, `dusuri`, `toalete`, `parcare`, `nocturna`, `acoperit`, `echipament`, `bar`, `wifi`, `tribuna`, `accesibil`, `card`), fiecare o singură dată. Pornește goală.
+- `baze_sportive.galerie text[]`: cel mult 8 poze din bucketul existent `poze_baze_sportive`, cu calea `<uuid bază>/<uuid>.<ext>`. Fiecare poză trebuie să fie a aceleiași baze și deja încărcată. Pornește goală.
+- `spotivity_private.guard_base()` este textul din 017 plus cele două câmpuri. Pot edita exact aceleași persoane ca la descriere și poze: superadminii și cei din `baze_sportive_admini`. Nu se schimbă accesul la terenuri, rezervări, clienți sau chat.
+- Migrarea refuză să ruleze înainte de 057, de două ori, ori dacă `guard_base` diferă de 017.
+- Teste: `tests/base-facilities-gallery.test.cjs` (SQL, 8) și `tests/base-gallery-browser.test.cjs` (panoul „Setări bază”, 4).
+- Anulare: `rollback/058_revert.sql`. Șterge listele, iar fișierele pozelor rămân în Storage.
+- Aplicată pe producție pe 14.12.2026, după „da”-ul proprietarului. Mai rămâne publicarea site-ului.
+
 ## 033 — totalul anulărilor târzii și avertizarea din email
 
 [033_late_cancellation_counts.sql](033_late_cancellation_counts.sql) a fost aplicată și verificată în live la 10 noiembrie 2026, după 027 și 032; workerul compatibil `booking-notifications` este activ la versiunea 8. Adaugă totalul istoricului autorizat în lista administratorului și păstrează un contor la momentul anulării pentru emailul automat existent al clientului. Nu numără prezența la teren, nu blochează conturi și nu retrimite emailuri istorice. Politica exactă, payloadul și pașii de aplicare sunt în [LATE_CANCELLATIONS.md](LATE_CANCELLATIONS.md). Migrarea 031 nu este necesară; Git și SQL nu publică automat workerul Edge sau site-ul.

@@ -35,45 +35,55 @@
         .some(node => !publicModals.has(node.id) && node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden');
     const isPrivateWorkspace = () => document.body.classList.contains('base-admin-owner')
         || !!document.querySelector('#base-admin-workspace:not([hidden])');
-    function indexedPath(kind, id) {
+    // The page's own language: hu/… and en/… pages keep their visitors in that language.
+    const pageLang = paths.LANGUAGES.includes(document.documentElement.lang) ? document.documentElement.lang : 'ro';
+    const routeShape = /^(?:ro|hu|en)\/(?:[a-z0-9-]+\/)+$/;
+    const words = {
+        ro: { home: 'Acasă', court: 'Rezervări', base: 'Bază sportivă', in: 'în', invalid: 'Linkul terenului sau al bazei sportive nu este valid.', courtGone: 'Acest teren nu mai este disponibil sau nu a putut fi încărcat.', baseGone: 'Această bază sportivă nu mai este disponibilă sau nu a putut fi încărcată.', failed: 'Pagina nu a putut fi încărcată. Încearcă din nou.', openFailed: 'Pagina nu a putut fi deschisă. Încearcă din nou.',
+            courtText: (name, city) => `Consultă programul și rezervă ${name}${city ? ` în ${city}` : ''} pe Spotivity. Disponibilitatea și tariful se verifică în formular.`, baseText: (name, city) => `Descoperă ${name}${city ? ` în ${city}` : ''}, vezi terenurile publicate și verifică programul de rezervare pe Spotivity.`,
+            catalog: 'Terenuri de sport – Rezervări online | Spotivity', catalogText: 'Toate terenurile de sport de pe Spotivity: fotbal, baschet, tenis, volei și tenis de picior, pe orașe. Compară tarifele, verifică programul și rezervă online.', search: query => `Căutare „${query}” – terenuri de sport | Spotivity` },
+        hu: { home: 'Főoldal', court: 'Foglalás', base: 'Sportközpont', in: '–', invalid: 'A pálya vagy a sportközpont linkje érvénytelen.', courtGone: 'Ez a pálya már nem elérhető, vagy nem sikerült betölteni.', baseGone: 'Ez a sportközpont már nem elérhető, vagy nem sikerült betölteni.', failed: 'Az oldalt nem sikerült betölteni. Próbáld újra.', openFailed: 'Az oldalt nem sikerült megnyitni. Próbáld újra.',
+            courtText: (name, city) => `Nézd meg a(z) ${name}${city ? ` (${city})` : ''} időbeosztását, és foglalj a Spotivityn. Az elérhetőséget és az árat az űrlap ellenőrzi.`, baseText: (name, city) => `Ismerd meg: ${name}${city ? ` (${city})` : ''}. Nézd meg a pályákat és a foglalható időpontokat a Spotivityn.`,
+            catalog: 'Sportpályák – online foglalás | Spotivity', catalogText: 'Minden sportpálya a Spotivityn: foci, kosárlabda, tenisz, röplabda és lábtenisz, városonként. Hasonlítsd össze az árakat, és foglalj online.', search: query => `Keresés: „${query}” – sportpályák | Spotivity` },
+        en: { home: 'Home', court: 'Bookings', base: 'Sports centre', in: 'in', invalid: 'This court or sports centre link is not valid.', courtGone: 'This court is no longer available or could not be loaded.', baseGone: 'This sports centre is no longer available or could not be loaded.', failed: 'The page could not be loaded. Please try again.', openFailed: 'The page could not be opened. Please try again.',
+            courtText: (name, city) => `Check the schedule and book ${name}${city ? ` in ${city}` : ''} on Spotivity. Availability and price are checked in the booking form.`, baseText: (name, city) => `Discover ${name}${city ? ` in ${city}` : ''}, see its courts and check the booking schedule on Spotivity.`,
+            catalog: 'Sports courts – Online booking | Spotivity', catalogText: 'Every sports court on Spotivity: football, basketball, tennis, volleyball and foot tennis, by city. Compare prices, check the schedule and book online.', search: query => `Search „${query}” – sports courts | Spotivity` }
+    }[pageLang];
+    // Addresses of one court or base in every language, from the generated route index.
+    function indexedRoutes(kind, id) {
         const value = window.spotivitySeoRoutes?.[kind === 'court' ? 'courts' : 'bases']?.[id];
-        if (typeof value !== 'string' || value.length > 240 || !value.endsWith(`-${id}/`)) return '';
-        const pattern = kind === 'court'
-            ? /^(?:teren\/(?:fotbal|baschet|tenis|volei|tenis-de-picior)\/(?:[a-z0-9-]+\/)?[a-z0-9-]+|terenuri\/(?:fotbal|baschet|tenis|volei|tenis-de-picior)\/[a-z0-9-]+)\/$/
-            : /^baze-sportive\/[a-z0-9-]+\/$/;
-        return pattern.test(value) ? value : '';
+        if (!value || typeof value !== 'object') return null;
+        const result = {};
+        for (const language of paths.LANGUAGES) {
+            const route = value[language];
+            if (typeof route !== 'string' || route.length > 240 || !routeShape.test(route) || paths.languageOf(route) !== language) return null;
+            result[language] = route;
+        }
+        return result;
     }
-    // spotivity.ro (Netlify) answers an unknown court, base or city address with
-    // the app shell (build-public writes those _redirects rewrites), so courts and
-    // bases added after the last page generation still get a readable path. Other
-    // hosts (the GitHub Pages test copy, local tests) keep the query link, which
-    // always reloads.
-    const cleanFallback = /(?:^|\.)spotivity\.ro$/i.test(location.hostname);
-    const sportNames = Object.freeze({ fotbal: 'Fotbal', baschet: 'Baschet', tenis: 'Tenis', volei: 'Volei', 'tenis-de-picior': 'Tenis Picior' });
-    const entityId = '([1-9]\\d{0,18}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})';
-    const fallbackCourt = new RegExp(`^teren\\/(?:fotbal|baschet|tenis|volei|tenis-de-picior)\\/(?:[a-z0-9-]+\\/)?[a-z0-9-]*?-?${entityId}\\/$`);
-    const fallbackBase = new RegExp(`^baze-sportive\\/[a-z0-9-]*?-?${entityId}\\/$`);
-    const listPath = /^terenuri\/(fotbal|baschet|tenis|volei|tenis-de-picior)\/(?:([a-z0-9-]{1,40})\/)?$/;
-    // The court list for one sport (and optionally one city) has its own address,
-    // the same one as its generated category page: terenuri/fotbal/targu-mures/.
+    const indexedPath = (kind, id) => indexedRoutes(kind, id)?.[pageLang] || '';
+    const cityEntry = value => {
+        const key = paths.citySlug(value);
+        const entry = key ? window.spotivitySeoRoutes?.cities?.[key] : null;
+        return entry && typeof entry === 'object' ? entry : null;
+    };
+    const generatedRoute = value => typeof value === 'string' && routeShape.test(value) && paths.languageOf(value) === pageLang ? value : '';
+    // The court list of one sport (and city) has the address of its generated page.
     function listRoute(view) {
-        const sport = paths.sportSlug(view?.sport);
-        if (!sport) return '';
-        // Only spotivity.ro can serve a city page that was not generated yet.
-        return (view.city && cleanFallback && paths.cityPath(view.sport, view.city)) || `terenuri/${sport}/`;
+        if (!paths.sportSlug(view?.sport)) return '';
+        const citySport = view.city ? generatedRoute(cityEntry(view.city)?.sports?.[view.sport]?.[pageLang]) : '';
+        return citySport || paths.sportPath(view.sport, pageLang);
     }
+    // A court or base newer than the last page generation uses its query link
+    // on this language's home page; it always reloads and opens the dialog.
     function entityUrl(kind, row) {
         const id = paths.normalizedId(row?.id);
         if (!id) return '';
         const indexed = indexedPath(kind, id);
         if (indexed) return new URL(indexed, appRoot).href;
-        if (cleanFallback) {
-            const route = kind === 'court' ? paths.courtPath(row, null) : paths.basePath(row);
-            if (route && route.endsWith(`-${id}/`)) return new URL(route, appRoot).href;
-        }
-        const url = new URL(appRoot);
+        const url = new URL(paths.homePath(pageLang), appRoot);
         url.searchParams.set(kind === 'court' ? 'teren' : 'baza', id);
-        url.searchParams.set('nume', paths.slug(row?.nume, kind === 'court' ? 'teren' : 'baza'));
+        url.searchParams.set('nume', paths.slug(row?.nume) || (kind === 'court' ? 'teren' : 'baza'));
         const city = paths.citySlug(row?.oras);
         if (city) url.searchParams.set('oras', city);
         return url.href;
@@ -101,7 +111,9 @@
         const selectors = ['link[rel="canonical"]', 'meta[name="description"]', 'meta[name="robots"]',
             'meta[property="og:title"]', 'meta[property="og:description"]', 'meta[property="og:url"]',
             'meta[name="twitter:title"]', 'meta[name="twitter:description"]'];
-        return { title: document.title, values: selectors.map(selector => {
+        const languageLinks = [...document.querySelectorAll('a[data-language-link]')].map(node => [node, node.getAttribute('href')]);
+        const alternates = [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(node => [node, node.getAttribute('href')]);
+        return { languageLinks, alternates, title: document.title, values: selectors.map(selector => {
             const node = document.querySelector(selector);
             return [selector, node?.getAttribute(node.tagName === 'LINK' ? 'href' : 'content') ?? null];
         }), structuredData: byId('spotivity-seo-data')?.textContent ?? null };
@@ -115,15 +127,38 @@
         }
         const structured = byId('spotivity-seo-data');
         if (structured && sourceMetadata.structuredData !== null) structured.textContent = sourceMetadata.structuredData;
+        for (const [node, href] of [...sourceMetadata.languageLinks, ...sourceMetadata.alternates]) if (href !== null) node.setAttribute('href', href);
+    }
+    // The language switch of an open court or base leads to its translated page.
+    function languageAlternates(routes) {
+        for (const node of document.querySelectorAll('a[data-language-link]')) {
+            const language = node.getAttribute('data-language-link');
+            const route = routes?.[language] ?? paths.homePath(language);
+            node.setAttribute('href', new URL(route || './', appRoot).href);
+        }
+        for (const node of document.querySelectorAll('link[rel="alternate"][hreflang]')) {
+            const language = node.getAttribute('hreflang') === 'x-default' ? 'ro' : node.getAttribute('hreflang');
+            if (routes?.[language]) node.setAttribute('href', new URL(routes[language], canonicalRoot).href);
+        }
+    }
+    // Breadcrumbs home › city › this page, and the court's base as its container.
+    // (The generated page also names the base; the public route index has no names.)
+    function trail(kind, route, name, cityValue, row) {
+        const crumbs = [{ name: words.home, route: paths.homePath(pageLang) }];
+        const city = cityEntry(cityValue), cityRoute = generatedRoute(city?.routes?.[pageLang]);
+        if (cityRoute && typeof city.names?.[pageLang] === 'string') crumbs.push({ name: city.names[pageLang], route: cityRoute });
+        crumbs.push({ name, route });
+        const baseRoute = kind === 'court' ? indexedPath('base', paths.normalizedId(row?.baza_sportiva_id)) : '';
+        return baseRoute ? { crumbs, containedIn: { route: baseRoute } } : { crumbs };
     }
     function updateMetadata(kind, row) {
         const id = paths.normalizedId(row?.id), name = String(row?.nume || '').slice(0, 200);
-        const city = String(row?.oras || '').trim().replace(/\.+$/, '').slice(0, 120);
-        const title = `${name}${city ? ` în ${city}` : ''} – ${kind === 'court' ? 'Rezervări' : 'Bază sportivă'} | Spotivity`;
-        const description = kind === 'court'
-            ? `Consultă programul și rezervă ${name}${city ? ` în ${city}` : ''} pe Spotivity. Disponibilitatea și tariful se verifică în formular.`
-            : `Descoperă ${name}${city ? ` în ${city}` : ''}, vezi terenurile publicate și verifică programul de rezervare pe Spotivity.`;
-        const indexed = indexedPath(kind, id), canonical = new URL(indexed || './', canonicalRoot).href;
+        const cityValue = String(row?.oras || '').trim().replace(/\.+$/, '').slice(0, 120);
+        const city = cityValue ? paths.cityName(cityValue, pageLang) : '';
+        const title = `${name}${city ? ` ${words.in} ${city}` : ''} – ${kind === 'court' ? words.court : words.base} | Spotivity`;
+        const description = kind === 'court' ? words.courtText(name, city) : words.baseText(name, city);
+        const routes = indexedRoutes(kind, id), indexed = routes?.[pageLang] || '';
+        const canonical = new URL(indexed || paths.homePath(pageLang) || './', canonicalRoot).href;
         document.title = title;
         for (const [selector, value] of [['link[rel="canonical"]', canonical], ['meta[name="description"]', description],
             ['meta[property="og:title"]', title], ['meta[property="og:description"]', description], ['meta[property="og:url"]', canonical],
@@ -133,18 +168,19 @@
             const node = document.querySelector(selector);
             if (node) node.setAttribute(node.tagName === 'LINK' ? 'href' : 'content', value);
         }
+        languageAlternates(routes);
         const structured = byId('spotivity-seo-data'), seo = window.SpotivitySeoData;
         if (structured && seo) {
-            const options = indexed ? {
-                baseUrl: canonicalRoot.href, kind, route: indexed, title,
-                ...(kind === 'court' ? { court: row, baseRoute: indexedPath('base', paths.normalizedId(row?.baza_sportiva_id)) } : { base: row })
-            } : { baseUrl: canonicalRoot.href, kind: 'home' };
+            const home = { baseUrl: canonicalRoot.href, kind: 'home', lang: pageLang, route: paths.homePath(pageLang) };
             try {
-                structured.textContent = seo.serialize(seo.graphFor(options));
+                structured.textContent = seo.serialize(seo.graphFor(indexed ? {
+                    baseUrl: canonicalRoot.href, kind, lang: pageLang, route: indexed, title, ...trail(kind, indexed, name, cityValue, row),
+                    place: { name, city: cityValue, ...(kind === 'base' && row?.descriere ? { description: String(row.descriere).slice(0, 5000) } : {}) }
+                } : home));
             } catch {
                 // Incomplete live catalog details must not prevent booking or
                 // leave the previous court advertised as the selected place.
-                structured.textContent = seo.serialize(seo.graphFor({ baseUrl: canonicalRoot.href, kind: 'home' }));
+                try { structured.textContent = seo.serialize(seo.graphFor(home)); } catch { /* An unreviewed origin keeps the page's own graph. */ }
             }
         }
     }
@@ -196,15 +232,15 @@
             const entries = window.spotivitySeoRoutes?.[kind === 'court' ? 'courts' : 'bases'] || {};
             for (const id of Object.keys(entries)) if (paths.validId(id) && indexedPath(kind, id) === relative) return { kind, id, direct: true };
         }
-        // Not generated yet: spotivity.ro served the app shell for this address.
-        // The trailing ID is only a lookup key; the dialog rereads it under RLS.
-        const courtMatch = relative.match(fallbackCourt), baseMatch = relative.match(fallbackBase);
-        if (courtMatch || baseMatch) {
-            const id = paths.normalizedId((courtMatch || baseMatch)[1]);
-            return id ? { kind: courtMatch ? 'court' : 'base', id, direct: true } : { kind: 'invalid' };
+        // A sport page, or a sport in one city: the list of that page.
+        for (const sport of paths.SPORT_VALUES) {
+            if (relative === paths.sportPath(sport, pageLang)) return { kind: null, view: { kind: 'court-list', sport, city: '' }, list: true, direct: true };
         }
-        const list = relative.match(listPath);
-        if (list) return { kind: null, view: { kind: 'court-list', sport: sportNames[list[1]], city: list[2] || '' }, list: true, direct: true };
+        for (const entry of Object.values(window.spotivitySeoRoutes?.cities || {})) {
+            for (const [sport, routes] of Object.entries(entry?.sports || {})) {
+                if (generatedRoute(routes?.[pageLang]) === relative) return { kind: null, view: { kind: 'court-list', sport, city: paths.citySlug(entry.names?.ro) }, list: true, direct: true };
+            }
+        }
         return { kind: null, view: null, direct: true };
     }
     function closeUi() {
@@ -215,7 +251,7 @@
     async function restoreView(view) {
         if (!view || foreignModal() || isPrivateWorkspace()) return;
         if (view.kind === 'court-list') {
-            // A city address (terenuri/fotbal/cluj-napoca/) reopens the list on that city.
+            // A city address (ro/cluj-napoca/fotbal/) reopens the list on that city.
             const cities = byId('filtru-oras-global');
             if (cities && typeof view.city === 'string') {
                 const option = view.city ? [...cities.options].find(item => item.value !== 'ALL' && paths.citySlug(item.value) === view.city) : null;
@@ -235,7 +271,7 @@
         freezeRelativeLinks();
         closeUi(); status('');
         try {
-            if (entry?.kind === 'invalid') { status('Linkul terenului sau al bazei sportive nu este valid.'); return; }
+            if (entry?.kind === 'invalid') { status(words.invalid); return; }
             if (entry?.kind === 'court' || entry?.kind === 'base') {
                 if (entry.closed) {
                     const record = entityRecords.get(`${entry.kind}:${entry.id}`);
@@ -250,7 +286,7 @@
                 if (signal.aborted || token !== generation) return;
                 if (!opened) {
                     active = null; closeUi();
-                    status(entry.kind === 'court' ? 'Acest teren nu mai este disponibil sau nu a putut fi încărcat.' : 'Această bază sportivă nu mai este disponibilă sau nu a putut fi încărcată.');
+                    status(entry.kind === 'court' ? words.courtGone : words.baseGone);
                 }
             } else {
                 restoreMetadata();
@@ -324,12 +360,12 @@
                 ? await window.openCourtReservation?.(id, { signal })
                 : await window.openSportsBases?.(id);
             if (signal.aborted || token !== generation) return false;
-            if (!opened) status(kind === 'court' ? 'Acest teren nu mai este disponibil sau nu a putut fi încărcat.' : 'Această bază sportivă nu mai este disponibilă sau nu a putut fi încărcată.');
+            if (!opened) status(kind === 'court' ? words.courtGone : words.baseGone);
             return !!opened;
         } finally { if (token === generation) finishPending(); }
     }
-    // Opening a sport's court list shows its own address (terenuri/fotbal/, or
-    // terenuri/fotbal/<oras>/ once a city is chosen); closing it returns to the
+    // Opening a sport's court list shows its own address (ro/sporturi/fotbal/, or
+    // ro/<oras>/fotbal/ once a city is chosen); closing it returns to the
     // previous address through history, so Back and Forward stay consistent.
     function syncListAddress(view) {
         if (restoring || goingBack || settle || active || protectedIntent() || foreignModal() || isPrivateWorkspace()) return;
@@ -353,7 +389,7 @@
                 writeState({ ...currentEntry, view: null }, location.href, true);
                 writeState({ kind: null, view, list: true, pushed: true, direct: false }, url.href);
             }
-            restoreMetadata();
+            if (!active) restoreMetadata();
         } else if (!view && currentEntry?.list && !visible('modal-rezervare')) {
             if (currentEntry.pushed) {
                 goingBack = true; restoreAfterClose = false;
@@ -361,14 +397,13 @@
             } else writeState({ ...currentEntry, view: null, list: false }, location.href, true);
         }
     }
-    // "Rezervă un teren" opens the search over every court at terenuri/, the
-    // generated all-courts page, with that page's title, description and
-    // canonical. A typed query (?q=) is a search result and is never indexed.
+    // The search over every court has the address of the all-sports page
+    // (ro/sporturi/), with that page's title. A typed query (?q=) is a search
+    // result and is never indexed.
     function searchMetadata(query) {
-        const canonical = new URL('terenuri/', canonicalRoot).href;
-        const title = window.SpotivitySeoData?.catalogTitle || 'Terenuri de sport – Rezervări online | Spotivity';
-        const description = 'Toate terenurile de sport de pe Spotivity: fotbal, baschet, tenis, volei și tenis de picior, pe orașe. Compară tarifele, verifică programul și rezervă online.';
-        document.title = query ? `Căutare „${query}” – terenuri de sport | Spotivity` : title;
+        const route = paths.sportsPath(pageLang), canonical = new URL(route, canonicalRoot).href;
+        const title = words.catalog, description = words.catalogText;
+        document.title = query ? words.search(query) : title;
         for (const [selector, value] of [['link[rel="canonical"]', canonical], ['meta[name="description"]', description],
             ['meta[property="og:title"]', title], ['meta[property="og:description"]', description], ['meta[property="og:url"]', canonical],
             ['meta[name="twitter:title"]', title], ['meta[name="twitter:description"]', description],
@@ -376,21 +411,22 @@
             const node = document.querySelector(selector);
             if (node) node.setAttribute(node.tagName === 'LINK' ? 'href' : 'content', value);
         }
+        languageAlternates(Object.fromEntries(paths.LANGUAGES.map(language => [language, paths.sportsPath(language)])));
         const structured = byId('spotivity-seo-data'), seo = window.SpotivitySeoData;
         if (structured && seo) {
-            try { structured.textContent = seo.serialize(seo.graphFor({ baseUrl: canonicalRoot.href, kind: 'catalog' })); }
+            try { structured.textContent = seo.serialize(seo.graphFor({ baseUrl: canonicalRoot.href, kind: 'catalog', lang: pageLang, route, title })); }
             catch { /* An unreviewed origin keeps the page's own graph. */ }
         }
     }
     function enterSearch(query = '') {
         if (!initialized || protectedIntent() || isPrivateWorkspace()) return false;
-        const url = new URL('terenuri/', appRoot);
+        const url = new URL(paths.sportsPath(pageLang), appRoot);
         const text = String(query).trim().slice(0, 100);
         if (text) url.searchParams.set('q', text);
         if (currentEntry?.search) writeState(currentEntry, url.href, true);
         else if (url.pathname === location.pathname) writeState({ ...currentEntry, view: { kind: 'search' }, search: true, pushed: false }, url.href, true);
         else {
-            // An old shared ?q= on the page below must not survive the move to terenuri/.
+            // An old shared ?q= on the page below must not survive the move to the search page.
             const below = new URL(location.href); below.searchParams.delete('q');
             writeState({ ...currentEntry, view: previousView?.kind === 'search' ? null : previousView }, below.href, true);
             writeState({ kind: null, view: { kind: 'search' }, search: true, pushed: true, direct: false }, url.href);
@@ -456,7 +492,7 @@
             const id = kind === 'court' ? target.dataset.entityCourtId || target.dataset.entityBooking : target.dataset.entityBaseId || target.dataset.entityBase;
             if (!paths.validId(id)) return;
             event.preventDefault();
-            openUser(kind, id).catch(() => status('Pagina nu a putut fi deschisă. Încearcă din nou.'));
+            openUser(kind, id).catch(() => status(words.openFailed));
         });
         if (ready) start();
     }
@@ -464,14 +500,12 @@
         ready = true;
         if (!initialized || initialProtectedIntent || protectedIntent() || window.isSpotivityRecoveryCallback?.() || window.isSpotivityAuthCallback?.()) return;
         setTimeout(() => {
-            // A list address served as the app shell (a city page not generated yet)
-            // opens that list; a generated category page keeps its own content.
-            const shellList = currentEntry?.list && !document.body.dataset.categorySport;
-            if ((currentEntry?.kind || shellList) && !foreignModal() && !isPrivateWorkspace()) applyEntry(currentEntry).catch(() => status('Pagina nu a putut fi încărcată. Încearcă din nou.'));
+            // A generated sport page keeps its own content; a court or base address opens its dialog.
+            if (currentEntry?.kind && !foreignModal() && !isPrivateWorkspace()) applyEntry(currentEntry).catch(() => status(words.failed));
         }, 0);
     }
     window.SpotivityNavigation = Object.freeze({
-        courtUrl: row => entityUrl('court', row), baseUrl: row => entityUrl('base', row),
+        courtUrl: row => entityUrl('court', row), baseUrl: row => entityUrl('base', row), language: pageLang, listRoute,
         openCourt: id => openUser('court', id), openBase: id => openUser('base', id),
         openCurrent: () => applyEntry(readLocation()), close: closed,
         enterSearch, leaveSearch,
@@ -484,7 +518,7 @@
     window.addEventListener('spotivity:public-court-closed', event => closed('court', event.detail));
     window.addEventListener('spotivity:public-base-closed', event => closed('base', event.detail));
     window.addEventListener('spotivity:public-ready', start);
-    window.addEventListener('popstate', () => { popstate().catch(() => status('Pagina nu a putut fi încărcată. Încearcă din nou.')); });
+    window.addEventListener('popstate', () => { popstate().catch(() => status(words.failed)); });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true });
     else initialize();
 })();

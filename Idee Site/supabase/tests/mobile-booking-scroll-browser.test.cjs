@@ -37,7 +37,8 @@ async function footballPans(page, touch, label) {
         const art = page.locator('#sport-fotbal .home-hero-art');
         await art.evaluate(node => {
             const box = node.getBoundingClientRect();
-            scrollTo({top: scrollY+box.top+box.height*.65-300, behavior: 'instant'});
+            // On the sport page the photo starts near the top: leave room to pan both ways.
+            scrollTo({top: Math.max(scrollY+box.top+box.height*.65-300, 160), behavior: 'instant'});
         });
         await page.waitForTimeout(250);
         const start = await art.evaluate(node => {
@@ -58,10 +59,10 @@ async function footballPans(page, touch, label) {
 
 async function openCourts(page) {
     await page.evaluate(() => { window.__sameDocument = true; });
-    await page.locator('#sport-fotbal button.home-reserve-button').click();
+    await page.locator('#sport-fotbal button.card-sport[data-sport="Fotbal"]').click();
     await page.locator('#modal-terenuri').waitFor({state: 'visible'});
-    // Same document; the list gets its own address (terenuri/fotbal/).
-    await page.waitForFunction(() => location.href === new URL('terenuri/fotbal/', window.siteHomeUrl()).href);
+    // Same document; the football page keeps its own address (ro/sporturi/fotbal/).
+    await page.waitForFunction(() => location.href === new URL('ro/sporturi/fotbal/', window.siteHomeUrl()).href);
     assert.equal(await page.evaluate(() => window.__sameDocument), true, 'The reservation action opens the chooser on the same page');
     await locked(page, true);
 }
@@ -104,7 +105,8 @@ async function openBooking(page) {
             const page = await context.newPage();
             page.on('pageerror', error => errors.push(error.message));
             page.on('dialog', dialog => dialog.accept());
-            await page.goto(base, {waitUntil: 'networkidle'});
+            // The court chooser lives on the sport page since the SEO change (14.12.2026).
+            await page.goto(new URL('ro/sporturi/fotbal/', base).href, {waitUntil: 'networkidle'});
             return {page, touch: await context.newCDPSession(page)};
         }
 

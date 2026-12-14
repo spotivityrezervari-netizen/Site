@@ -37,11 +37,12 @@
             const photo = photos[index];
             const text = window.dict?.[window.lang];
             const sport = text?.[photo.sport.toLowerCase()] || photo.sport;
-            const reserve = text?.home_rezerva || 'Rezervă un teren';
+            const reserve = text?.home_vezi_terenuri || 'Vezi terenurile';
             const link = card.querySelector('.welcome-photo-link');
             card.dataset.galleryIndex = String(index);
             link.dataset.sport = photo.sport;
-            link.href = new URL(`terenuri/${photo.slug}/`, window.siteHomeUrl()).href;
+            const route = window.SpotivityEntityPaths?.sportPath(photo.sport, window.lang) || `ro/sporturi/${photo.slug}/`;
+            link.href = new URL(route, window.siteHomeUrl()).href;
             link.setAttribute('aria-label', `${reserve} — ${sport}`);
             link.querySelector('[data-slide-title]').textContent = sport;
             link.querySelector('[data-slide-cta]').textContent = reserve;

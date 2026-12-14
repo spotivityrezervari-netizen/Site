@@ -84,10 +84,8 @@
 
         const supportedLanguages = new Set(['ro', 'hu', 'en']);
         const languageOrDefault = value => supportedLanguages.has(value) ? value : 'ro';
-        let storedLanguage;
-        try { storedLanguage = localStorage.getItem('limba_app'); }
-        catch { /* Language persistence is optional; Auth and booking still mount. */ }
-        window.lang = languageOrDefault(storedLanguage);
+        // Every page has one language, set by its address (/, hu/, en/) in <html lang>.
+        window.lang = languageOrDefault(document.documentElement.lang);
         window.tipIstoricDeschis = null; // Stochează ce tip de istoric este deschis ("active" sau "istoric")
 
         // Funcție globală utilitară pentru traducerea automată a zilelor reținute în BD

@@ -1,121 +1,96 @@
-/* Public structured data shared by the browser and static page generator. */
+/* Public structured data (schema.org JSON-LD) shared by the browser and the
+ * static page generator. The generator decides every route; this module only
+ * validates them and describes the visible page: breadcrumbs, places, FAQ and
+ * articles repeat text that is shown on the page, never anything hidden. */
 (function(root, factory) {
     'use strict';
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./entity-paths.js'));
-    else root.SpotivitySeoData = factory(root.SpotivityEntityPaths);
-})(typeof window === 'object' ? window : globalThis, function(paths) {
+    if (typeof module === 'object' && module.exports) module.exports = factory();
+    else root.SpotivitySeoData = factory();
+})(typeof window === 'object' ? window : globalThis, function() {
     'use strict';
     const roots = Object.freeze([
         'https://spotivityrezervari-netizen.github.io/Site/Idee%20Site/',
         'https://spotivity.ro/'
     ]);
+    const languages = Object.freeze(['ro', 'hu', 'en']);
     const homeTitle = 'Spotivity — Rezervări terenuri de sport';
     const catalogTitle = 'Terenuri de sport – Rezervări online | Spotivity';
     const logoPath = 'assets/imagini/spotivity-256.webp';
-    const sportLabels = Object.freeze({ fotbal: 'fotbal', baschet: 'baschet', tenis: 'tenis', volei: 'volei', 'tenis-de-picior': 'tenis de picior' });
+    const instagram = 'https://www.instagram.com/spotivity.ro/';
     const text = value => typeof value === 'string' ? value.trim() : '';
-    const city = value => text(value).replace(/\.+$/, '');
     const reference = id => ({ '@id': id });
-    function publicPlace(row) {
-        if (!row || !paths.validId(row.id) || !text(row.nume) || !city(row.oras)) throw new TypeError('Structured data requires a public name, city and valid ID.');
-        return { id: paths.normalizedId(row.id), nume: text(row.nume), oras: city(row.oras) };
+    const kinds = ['home', 'catalog', 'sport', 'city', 'city-sport', 'court', 'base', 'blog', 'article', 'about'];
+    function route(value) {
+        if (typeof value !== 'string' || value.length > 300 || !/^(?:[a-z0-9-]+\/)*$/.test(value) || value.includes('//')) throw new TypeError('Invalid structured data route.');
+        return value;
     }
-    function routeFor(route, fallback, kind, sportSlug) {
-        const candidate = route === undefined ? fallback : route;
-        if (typeof candidate !== 'string' || !/^(?:[a-z0-9-]+\/)*$/.test(candidate) || candidate.includes('//') ||
-            (kind === 'home' ? candidate !== '' : kind === 'catalog' ? candidate !== 'terenuri/' : kind === 'sport' ? candidate !== `terenuri/${sportSlug}/` :
-                kind === 'city' ? candidate !== fallback :
-                kind === 'court' ? !new RegExp(`^teren/${sportSlug}/(?:[a-z0-9-]+/)?[a-z0-9-]+/$`).test(candidate) : !/^baze-sportive\/[a-z0-9-]+\/$/.test(candidate))) {
-            throw new TypeError('Invalid structured data route.');
-        }
-        return candidate;
+    function image(value) {
+        const url = text(value);
+        if (!url) return '';
+        if (!/^https:\/\/(?:spotivity\.ro|spotivityrezervari-netizen\.github\.io|ndubcdwohqzgxpuiowye\.supabase\.co)\/[^\s"<>]*$/.test(url)) throw new TypeError('Structured data images must be reviewed public URLs.');
+        return url;
     }
-    function location(row, url, type) {
-        return { '@type': type, '@id': url + '#place', name: row.nume, url,
-            address: { '@type': 'PostalAddress', addressLocality: row.oras } };
+    function place(details, url) {
+        if (!details || !text(details.name) || !text(details.city)) throw new TypeError('Structured data places require a public name and city.');
+        const result = { '@type': details.type === 'base' ? 'SportsActivityLocation' : 'Place', '@id': url + '#place', name: text(details.name), url,
+            address: { '@type': 'PostalAddress', addressLocality: text(details.city), addressCountry: 'RO' } };
+        if (text(details.description)) result.description = text(details.description).slice(0, 2000);
+        const images = (Array.isArray(details.images) ? details.images : []).map(image).filter(Boolean);
+        if (images.length) result.image = images.length === 1 ? images[0] : images;
+        const features = (Array.isArray(details.features) ? details.features : []).map(text).filter(Boolean);
+        if (features.length) result.amenityFeature = features.map(name => ({ '@type': 'LocationFeatureSpecification', name, value: true }));
+        return result;
     }
-    function baseReferenceRoute(route, id) {
-        if (route === undefined || route === null || route === '') return '';
-        if (!paths.validId(id) || typeof route !== 'string' || !/^baze-sportive\/[a-z0-9-]+\/$/.test(route) || !route.endsWith(`-${paths.normalizedId(id)}/`)) throw new TypeError('Invalid containing sports base route.');
-        return route;
-    }
+    // options: { baseUrl, kind, lang, route, title, crumbs: [{ name, route }], place, containedIn, faq, article }
     function graphFor(options) {
-        if (!paths || !options || !roots.includes(options.baseUrl)) throw new TypeError('Unreviewed structured data deployment origin.');
+        if (!options || !roots.includes(options.baseUrl)) throw new TypeError('Unreviewed structured data deployment origin.');
         const { baseUrl, kind } = options;
-        if (!['home', 'catalog', 'sport', 'city', 'court', 'base'].includes(kind)) throw new TypeError('Unknown structured data page kind.');
-        let court, base, cityName = '', sportSlug = '', defaultRoute = '', defaultTitle = homeTitle;
-        if (kind === 'court') {
-            court = publicPlace(options.court);
-            sportSlug = paths.sportSlug(options.court.sport);
-            if (!sportSlug) throw new TypeError('Unknown structured data sport.');
-            // A supplied base describes containment only when the public membership agrees.
-            if (options.base && paths.normalizedId(options.court.baza_sportiva_id) === paths.normalizedId(options.base.id)) base = publicPlace(options.base);
-            defaultRoute = paths.courtPath({ ...court, sport: options.court.sport }, base);
-            defaultTitle = `${court.nume}${base ? `, ${base.nume}` : ''} – ${sportLabels[sportSlug]} în ${court.oras} | Spotivity`;
-        } else if (kind === 'base') {
-            base = publicPlace(options.base);
-            defaultRoute = paths.basePath(base);
-            defaultTitle = `${base.nume} – Bază sportivă în ${base.oras} | Spotivity`;
-        } else if (kind === 'catalog') {
-            // Every published court, all sports and cities: terenuri/.
-            defaultRoute = 'terenuri/';
-            defaultTitle = catalogTitle;
-        } else if (kind === 'sport') {
-            sportSlug = paths.sportSlug(options.sport);
-            if (!sportSlug) throw new TypeError('Unknown structured data sport.');
-            defaultRoute = `terenuri/${sportSlug}/`;
-            defaultTitle = `Terenuri de ${sportLabels[sportSlug]} – Rezervări online | Spotivity`;
-        } else if (kind === 'city') {
-            sportSlug = paths.sportSlug(options.sport);
-            cityName = city(options.city);
-            defaultRoute = paths.cityPath(options.sport, cityName);
-            if (!sportSlug || !cityName || !defaultRoute) throw new TypeError('Structured data requires a public sport and city.');
-            defaultTitle = `Terenuri de ${sportLabels[sportSlug]} în ${cityName} – Rezervări online | Spotivity`;
-        }
-        const route = routeFor(options.route, defaultRoute, kind, sportSlug);
-        if ((kind === 'court' || kind === 'base') && !route.endsWith(`-${(court || base).id}/`)) throw new TypeError('Structured data route does not match its public entity ID.');
-        const canonical = new URL(route, baseUrl).href;
+        if (!kinds.includes(kind)) throw new TypeError('Unknown structured data page kind.');
+        const lang = languages.includes(options.lang) ? options.lang : 'ro';
+        const canonical = new URL(route(options.route ?? ''), baseUrl).href;
         const organizationId = baseUrl + '#organization', websiteId = baseUrl + '#website';
-        const page = { '@type': ['catalog', 'sport', 'city'].includes(kind) ? 'CollectionPage' : 'WebPage', '@id': canonical + '#webpage',
-            url: canonical, name: text(options.title) || defaultTitle, inLanguage: 'ro', isPartOf: reference(websiteId) };
+        const page = { '@type': ['catalog', 'sport', 'city', 'city-sport', 'blog'].includes(kind) ? 'CollectionPage' : kind === 'about' ? 'AboutPage' : 'WebPage',
+            '@id': canonical + '#webpage', url: canonical, name: text(options.title) || (kind === 'home' ? homeTitle : 'Spotivity'), inLanguage: lang, isPartOf: reference(websiteId) };
         const graph = [
-            { '@type': 'Organization', '@id': organizationId, name: 'Spotivity', url: baseUrl,
+            { '@type': 'Organization', '@id': organizationId, name: 'Spotivity', url: baseUrl, sameAs: [instagram],
                 logo: { '@type': 'ImageObject', url: new URL(logoPath, baseUrl).href, width: 256, height: 256 } },
-            { '@type': 'WebSite', '@id': websiteId, url: baseUrl, name: 'Spotivity', inLanguage: 'ro', publisher: reference(organizationId) },
+            { '@type': 'WebSite', '@id': websiteId, url: baseUrl, name: 'Spotivity', inLanguage: languages, publisher: reference(organizationId) },
             page
         ];
-        if (kind !== 'home') {
-            const crumbs = [{ name: 'Acasă', item: baseUrl }];
-            // Acasă › Terenuri › Terenuri de <sport> › …, exactly like the visible breadcrumb.
-            if (sportSlug) crumbs.push({ name: 'Terenuri', item: new URL('terenuri/', baseUrl).href },
-                { name: `Terenuri de ${sportLabels[sportSlug]}`, item: new URL(`terenuri/${sportSlug}/`, baseUrl).href });
-            if (kind === 'catalog') crumbs.push({ name: 'Terenuri', item: canonical });
-            if (kind === 'city') crumbs.push({ name: cityName, item: canonical });
-            if (kind === 'court' && paths.cityPath(options.court.sport, court.oras)) crumbs.push({ name: court.oras, item: new URL(paths.cityPath(options.court.sport, court.oras), baseUrl).href });
-            if (kind === 'court' && base) crumbs.push({ name: base.nume, item: new URL(paths.basePath(base), baseUrl).href });
-            if (kind === 'court' || kind === 'base') crumbs.push({ name: (court || base).nume, item: canonical });
+        const crumbs = Array.isArray(options.crumbs) ? options.crumbs : [];
+        if (kind !== 'home' && crumbs.length) {
+            const items = crumbs.map(crumb => ({ name: text(crumb?.name), item: new URL(route(crumb?.route ?? ''), baseUrl).href }));
+            if (items.some(item => !item.name)) throw new TypeError('Structured data breadcrumbs require visible names.');
             const breadcrumbId = canonical + '#breadcrumb';
             page.breadcrumb = reference(breadcrumbId);
-            graph.push({ '@type': 'BreadcrumbList', '@id': breadcrumbId, itemListElement: crumbs.map((crumb, index) => ({ '@type': 'ListItem', position: index + 1, ...crumb })) });
+            graph.push({ '@type': 'BreadcrumbList', '@id': breadcrumbId, itemListElement: items.map((crumb, index) => ({ '@type': 'ListItem', position: index + 1, ...crumb })) });
         }
         if (kind === 'court' || kind === 'base') {
-            const place = location(court || base, canonical, court ? 'Place' : 'SportsActivityLocation');
-            page.mainEntity = reference(place['@id']);
-            graph.push(place);
-            if (court && base) {
-                const containingPlace = location(base, new URL(paths.basePath(base), baseUrl).href, 'SportsActivityLocation');
-                place.containedInPlace = reference(containingPlace['@id']);
-                graph.push(containingPlace);
-            } else if (court) {
-                const baseRoute = baseReferenceRoute(options.baseRoute, options.court.baza_sportiva_id);
-                if (baseRoute) place.containedInPlace = reference(new URL(baseRoute, baseUrl).href + '#place');
+            const main = place({ ...options.place, type: kind }, canonical);
+            page.mainEntity = reference(main['@id']);
+            graph.push(main);
+            if (options.containedIn) {
+                const containerUrl = new URL(route(options.containedIn.route), baseUrl).href;
+                main.containedInPlace = reference(containerUrl + '#place');
+                if (text(options.containedIn.name)) graph.push(place({ ...options.containedIn, type: 'base' }, containerUrl));
             }
+        }
+        if (kind === 'article' && options.article) {
+            const article = options.article;
+            if (!text(article.headline) || !/^\d{4}-\d{2}-\d{2}$/.test(article.published || '')) throw new TypeError('Articles need a headline and a publication date.');
+            const entry = { '@type': 'Article', '@id': canonical + '#article', headline: text(article.headline).slice(0, 110), inLanguage: lang,
+                datePublished: article.published, dateModified: /^\d{4}-\d{2}-\d{2}$/.test(article.modified || '') ? article.modified : article.published,
+                author: reference(organizationId), publisher: reference(organizationId), mainEntityOfPage: reference(page['@id']) };
+            if (text(article.description)) entry.description = text(article.description);
+            if (image(article.image)) entry.image = image(article.image);
+            page.mainEntity = reference(entry['@id']);
+            graph.push(entry);
         }
         // Questions and answers must be the same text that is visible on the page.
         if (Array.isArray(options.faq) && options.faq.length) {
             const questions = options.faq.map(item => ({ question: text(item?.question), answer: text(item?.answer) }));
             if (questions.some(item => !item.question || !item.answer)) throw new TypeError('Structured data FAQ requires visible questions and answers.');
-            graph.push({ '@type': 'FAQPage', '@id': canonical + '#faq', url: canonical, inLanguage: 'ro',
+            graph.push({ '@type': 'FAQPage', '@id': canonical + '#faq', url: canonical, inLanguage: lang,
                 mainEntity: questions.map(item => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })) });
         }
         return { '@context': 'https://schema.org', '@graph': graph };
@@ -126,5 +101,5 @@
     function script(graph) {
         return `<script id="spotivity-seo-data" type="application/ld+json">${serialize(graph)}</script>`;
     }
-    return Object.freeze({ graphFor, serialize, script, catalogTitle });
+    return Object.freeze({ graphFor, serialize, script, catalogTitle, homeTitle, roots });
 });

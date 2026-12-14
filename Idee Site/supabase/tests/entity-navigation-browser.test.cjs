@@ -17,7 +17,10 @@ const catalog = JSON.parse(readFileSync(join(root, 'scripts/seo-public-catalog.j
 const baseById = new Map(catalog.bases.map(base => [String(base.id), base]));
 let checks = 0;
 const pass = message => { checks++; console.log('PASS', message); };
-const routeForCourt = court => paths.courtPath(court, baseById.get(String(court.baza_sportiva_id)));
+// Addresses come from the generated route index: ro/<oras>/<baza>/<teren>/.
+const routeIndex = JSON.parse(readFileSync(join(directory, 'js/seo-route-index.js'), 'utf8').match(/= (\{.*\});/)[1]);
+const routeForCourt = court => routeIndex.courts[String(court.id)].ro;
+const baseRoute = base => routeIndex.bases[String(base.id)].ro;
 const cssString = value => String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
 async function settled(page) {
@@ -90,12 +93,12 @@ async function seed(fixture) {
                 assert.equal(await document.locator(`[data-entity-booking="${cssString(court.id)}"]`).count(), 1);
                 const base = baseById.get(String(court.baza_sportiva_id));
                 if (base) assert.equal(await document.locator(`[data-entity-base-id="${cssString(base.id)}"]`).first().getAttribute('href')
-                    .then(value => new URL(value, url).href), new URL(paths.basePath(base), hosted.url).href);
+                    .then(value => new URL(value, url).href), new URL(baseRoute(base), hosted.url).href);
                 const assets = await document.locator('script[src],link[rel="stylesheet"][href],link[rel="icon"][href]').evaluateAll(nodes => nodes.map(node => node.src || node.href).filter(value => new URL(value).origin === location.origin));
                 for (const asset of assets) assert.equal((await fetch(asset)).status, 200, asset);
             }
             for (const base of catalog.bases) {
-                const url = new URL(paths.basePath(base), hosted.url).href;
+                const url = new URL(baseRoute(base), hosted.url).href;
                 assert.equal((await document.goto(url, {waitUntil: 'domcontentloaded'})).status(), 200);
                 assert.equal(await document.locator('h1').count(), 1);
                 assert.equal(await document.locator('h1').innerText(), `${base.nume} — ${base.oras.replace(/\.+$/, '')}`);
@@ -103,7 +106,7 @@ async function seed(fixture) {
                 assert.ok((await document.title()).includes(base.nume));
                 assert.ok((await document.title()).includes(base.oras.replace(/\.+$/, '')), 'Base title includes the public city');
                 assert.ok((await document.locator('meta[name="description"]').getAttribute('content')).includes(base.oras.replace(/\.+$/, '')), 'Base description includes the public city');
-                assert.ok(paths.basePath(base).includes(paths.citySlug(base.oras)), 'Base address includes the city slug');
+                assert.ok(baseRoute(base).includes(paths.citySlug(base.oras)), 'Base address includes the city slug');
                 assert.ok((await document.locator('main').innerText()).includes(base.oras));
                 if (base.descriere) assert.ok((await document.locator('main').innerText()).includes(base.descriere));
                 for (const court of catalog.courts.filter(court => String(court.baza_sportiva_id) === String(base.id))) {
@@ -113,7 +116,7 @@ async function seed(fixture) {
             }
             const sitemap = await (await fetch(new URL('sitemap.xml', hosted.url))).text();
             for (const court of catalog.courts) assert.ok(sitemap.includes(routeForCourt(court)));
-            for (const base of catalog.bases) assert.ok(sitemap.includes(paths.basePath(base)));
+            for (const base of catalog.bases) assert.ok(sitemap.includes(baseRoute(base)));
         }
         pass('all active public courts and bases have real indexable pages, unique names, canonical URLs, public details and crawlable links without JavaScript on both hosts');
 
@@ -142,21 +145,20 @@ async function seed(fixture) {
             await page.goto(hosted.url, {waitUntil: 'networkidle'}); await ready(page);
             const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
             const initialRobots = await page.locator('meta[name="robots"]').getAttribute('content');
+            // Each sport page (ro/sporturi/<sport>/) opens its court list in place, at its own address.
             for (const sport of sports) {
-                const current = page.url();
+                const listUrl = new URL(paths.sportPath(sport, 'ro'), hosted.url).href;
+                await page.goto(listUrl, {waitUntil: 'networkidle'}); await ready(page);
                 await page.evaluate(() => { window.__sameDocument = true; });
                 await page.locator(`button.card-sport[data-sport="${sport}"]`).click();
                 await page.locator('#modal-terenuri').waitFor({state: 'visible'});
-                // The owner asked for one address per sport list: terenuri/<sport>/, same document.
-                const slug = await page.evaluate(value => window.SpotivityEntityPaths.sportSlug(value), sport);
-                const listUrl = await page.evaluate(value => new URL(`terenuri/${value}/`, window.siteHomeUrl()).href, slug);
-                await page.waitForFunction(expected => location.href === expected, listUrl);
+                assert.equal(page.url(), listUrl);
                 assert.equal(await page.evaluate(() => window.__sameDocument), true, sport+' opens the chooser directly');
-                assert.equal(await page.locator('[data-home-sport]').count(), 5);
                 await page.locator('#inchide-terenuri').click(); await hidden(page, 'modal-terenuri');
-                await page.waitForFunction(expected => location.href === expected, current);
+                await page.waitForFunction(expected => location.href === expected, listUrl);
             }
             // Both explicit Back and browser Back keep the user's filter draft.
+            await page.goto(new URL(paths.sportPath(knownCourt.sport, 'ro'), hosted.url).href, {waitUntil: 'networkidle'}); await ready(page);
             await page.locator(`button.card-sport[data-sport="${knownCourt.sport}"]`).click();
             await page.locator('#modal-terenuri').waitFor({state: 'visible'});
             const day = await page.evaluate(() => {
@@ -181,6 +183,7 @@ async function seed(fixture) {
             await page.locator('#modal-terenuri').waitFor({state: 'visible'});
             assert.deepEqual(await filters(), filterDraft, 'Browser Back preserves date, hour and name filters');
             await page.locator('#inchide-terenuri').click(); await hidden(page, 'modal-terenuri');
+            await page.goto(hosted.url, {waitUntil: 'networkidle'}); await ready(page);
             const linksBefore = await page.locator('.home-desktop-nav a, #home-brand, link[rel="stylesheet"], script[src], #sport-fotbal .home-hero-art img').evaluateAll(nodes => nodes.map(node => node.href || node.src));
             await showCourt(page, knownCourt);
             const knownUrl = new URL(routeForCourt(knownCourt), hosted.url).href;
@@ -223,7 +226,7 @@ async function seed(fixture) {
             if (knownBase) {
                 await page.evaluate(id => window.openSportsBases(id), knownBase.id);
                 await page.locator('#modal-baze-sportive').waitFor({state: 'visible'}); await settled(page);
-                await page.waitForURL(new URL(paths.basePath(knownBase), hosted.url).href);
+                await page.waitForURL(new URL(baseRoute(knownBase), hosted.url).href);
                 await page.goBack(); await settled(page); await page.waitForURL(knownUrl);
                 assert.equal(await page.locator('#modal-rezervare').isVisible(), false, 'Back preserves a directly loaded court detail that the user already closed');
                 assert.equal(await page.locator('#modal-baze-sportive').isVisible(), false);
@@ -261,7 +264,7 @@ async function seed(fixture) {
                 await page.goto(hosted.url+'?source=fixture#private=discard', {waitUntil: 'networkidle'}); await ready(page);
                 await page.locator('#btn-home-baze').click(); await page.locator('#modal-baze-sportive').waitFor({state: 'visible'});
                 await page.locator(`[data-base-id="${cssString(knownBase.id)}"]`).click(); await settled(page);
-                const baseUrl = new URL(paths.basePath(knownBase), hosted.url).href;
+                const baseUrl = new URL(baseRoute(knownBase), hosted.url).href;
                 await page.waitForURL(baseUrl);
                 assert.equal(await page.locator('#baze-sportive-titlu').innerText(), knownBase.nume);
                 assert.ok((await page.title()).includes(knownBase.oras.replace(/\.+$/, '')), 'The selected base keeps its city in the browser title');

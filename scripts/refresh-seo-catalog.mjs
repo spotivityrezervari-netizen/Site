@@ -6,7 +6,7 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SPORTS, readReviewedFile, validateCatalog } from './seo-pages.mjs';
+import { FACILITY_KEYS, SPORTS, readReviewedFile, validateCatalog } from './seo-pages.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const run = promisify(execFile);
@@ -25,15 +25,24 @@ export function publicCredentials(source) {
 export function snapshotFromPublicRows(courts, bases, refreshedAt = new Date().toISOString()) {
   if (!Array.isArray(courts) || !Array.isArray(bases)) throw new Error('Invalid public catalog response.');
   const activeBases = new Set(bases.filter(base => base.este_activa === true).map(base => String(base.id).toLowerCase()));
-  const snapshot = { version: 2, refreshedAt,
+  // A base photo is "<base-uuid>/<uuid>.<ext>" in the public base bucket; anything else is left out.
+  const photoPath = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp|avif|gif)$/;
+  const ownPhoto = (base, value) => typeof value === 'string' && photoPath.test(value) && value.startsWith(`${String(base.id).toLowerCase()}/`) ? value : null;
+  const snapshot = { version: 3, refreshedAt,
     bases: bases.filter(base => base.este_activa === true).map(base => ({
-      id: base.id, nume: base.nume, oras: base.oras, descriere: base.descriere ?? ''
+      id: base.id, nume: base.nume, oras: base.oras, descriere: base.descriere ?? '',
+      poza: ownPhoto(base, base.poza), poza_profil: ownPhoto(base, base.poza_profil),
+      // Facilities and gallery exist from migration 058; older databases have neither.
+      facilitati: Array.isArray(base.facilitati) ? [...new Set(base.facilitati)].filter(key => FACILITY_KEYS.includes(key)) : [],
+      galerie: Array.isArray(base.galerie) ? [...new Set(base.galerie.filter(photo => ownPhoto(base, photo)))].slice(0, 8) : []
     })),
     courts: courts.filter(court => court.este_activ === true &&
       (court.baza_sportiva_id === null || court.baza_sportiva_id === undefined || activeBases.has(String(court.baza_sportiva_id).toLowerCase()))).map(court => ({
       id: court.id, nume: court.nume, sport: court.sport === 'Tenis de picior' ? 'Tenis Picior' : court.sport,
       oras: court.oras, pret: court.pret === null || court.pret === undefined ? null : Number(court.pret),
-      baza_sportiva_id: court.baza_sportiva_id ?? null
+      baza_sportiva_id: court.baza_sportiva_id ?? null,
+      // Only photos in the public Supabase storage are published in the pages.
+      poza: typeof court.poza === 'string' && /^https:\/\/ndubcdwohqzgxpuiowye\.supabase\.co\/storage\/v1\/object\/public\/[A-Za-z0-9_%./-]+$/.test(court.poza) && !court.poza.includes('..') ? court.poza : null
     })) };
   const referencedBases = new Set(snapshot.courts.map(court => String(court.baza_sportiva_id).toLowerCase()));
   snapshot.bases = snapshot.bases.filter(base => referencedBases.has(String(base.id).toLowerCase()));
@@ -65,9 +74,11 @@ export async function refreshCatalog({ repoRoot = repositoryRoot } = {}) {
     }
     return rows;
   }
+  const readBases = () => readAll('baze_sportive', 'id,nume,oras,descriere,poza,poza_profil,facilitati,galerie,este_activa', 'este_activa')
+    .catch(() => readAll('baze_sportive', 'id,nume,oras,descriere,poza,poza_profil,este_activa', 'este_activa'));
   const [courts, bases] = await Promise.all([
-    readAll('terenuri', 'id,nume,sport,oras,pret,este_activ,baza_sportiva_id', 'este_activ'),
-    readAll('baze_sportive', 'id,nume,oras,descriere,este_activa', 'este_activa')
+    readAll('terenuri', 'id,nume,sport,oras,pret,poza,este_activ,baza_sportiva_id', 'este_activ'),
+    readBases()
   ]);
   const snapshot = snapshotFromPublicRows(courts, bases);
   await readReviewedFile(repoRoot, 'scripts/seo-public-catalog.json'); // refuse existing symlinks

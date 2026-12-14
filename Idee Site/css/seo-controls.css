@@ -1,0 +1,129 @@
+/* Controls of the multilingual public pages (Claude, 14.12.2026): home quick
+ * search, language switch, sport-page city chooser, base profile, guides.
+ * Colours come from the shared theme tokens so either design keeps them. */
+.pagina-publica .home-city-state[hidden] { display: none !important; }
+
+/* Home: Alege sportul + Alege orașul + Caută */
+.pagina-publica .home-quick-search {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px;
+    width: 100%; max-width: 620px; margin: 0; padding: 10px;
+    border: 1px solid var(--design-line, rgba(216, 182, 106, .24)); border-radius: 18px;
+    background: rgba(14, 23, 18, .72); box-shadow: 0 18px 40px rgba(0, 0, 0, .28);
+}
+.pagina-publica .home-quick-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pagina-publica .home-quick-label {
+    padding-inline: 4px; color: var(--spotivity-muted, #c9c0b2);
+    font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+}
+.pagina-publica :is(.home-quick-field select, .category-toolbar select) {
+    width: 100%; min-width: 0; min-height: 48px; margin: 0; padding: 10px 38px 10px 14px;
+    border: 1px solid var(--design-line, rgba(216, 182, 106, .24)); border-radius: 12px;
+    background: var(--design-field, #2a261b) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d8b66a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px;
+    color: var(--spotivity-cream, #f7f3e8); font: inherit; font-size: 16px; line-height: 1.25;
+    appearance: none; -webkit-appearance: none; cursor: pointer;
+}
+.pagina-publica :is(.home-quick-field select, .category-toolbar select):hover { border-color: var(--spotivity-gold, #d8b66a); }
+.pagina-publica :is(.home-quick-field select, .category-toolbar select):focus-visible { outline: 2px solid var(--spotivity-gold-light, #edca82); outline-offset: 2px; }
+.pagina-publica .home-quick-search .welcome-primary { min-height: 48px; padding: 12px 22px; border-radius: 12px; }
+.pagina-publica .home-quick-search + .welcome-secondary { display: inline-block; margin-top: 10px; }
+
+/* Language switch: compact on wide screens; the menu holds it on phones. */
+.pagina-publica .home-language-switch { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--design-line, rgba(216, 182, 106, .24)); border-radius: 999px; }
+.pagina-publica .home-language-switch a {
+    min-width: 34px; padding: 6px 8px; border-radius: 999px;
+    color: var(--spotivity-muted, #c9c0b2); font-size: 12px; font-weight: 700; letter-spacing: .06em; line-height: 1; text-align: center; text-decoration: none;
+}
+.pagina-publica .home-language-switch a:hover { color: var(--spotivity-cream, #f7f3e8); }
+.pagina-publica .home-language-switch a[aria-current] { background: var(--spotivity-gold, #d8b66a); color: var(--design-green-ink, #20190f); }
+.pagina-publica .home-language-switch a:focus-visible,
+.pagina-publica .home-menu-languages a:focus-visible,
+.pagina-publica .home-footer-links a:focus-visible { outline: 2px solid var(--spotivity-gold-light, #edca82); outline-offset: 2px; }
+.pagina-publica .home-menu-languages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pagina-publica .home-mobile-links .home-menu-languages a {
+    display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 8px;
+    border: 1px solid rgba(232, 241, 238, .12); border-radius: 14px; background: rgba(232, 241, 238, .04);
+    color: #e8f1ee; font-size: 15px; font-weight: 600; text-decoration: none;
+}
+.pagina-publica .home-mobile-links .home-menu-languages a[aria-current] { border-color: var(--spotivity-gold, #d8b66a); color: var(--spotivity-gold-light, #edca82); }
+.pagina-publica .home-footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 0 0 10px; }
+.pagina-publica .home-footer-links a { color: var(--spotivity-muted, #c9c0b2); font-size: 13px; text-decoration: none; }
+.pagina-publica .home-footer-links a:hover,
+.pagina-publica .home-footer-links a[aria-current] { color: var(--spotivity-gold-light, #edca82); }
+
+/* Sport pages: city chooser and "Locația mea". */
+.pagina-publica .category-toolbar {
+    position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; margin: 0 0 16px;
+}
+.pagina-publica .category-toolbar label { color: var(--spotivity-muted, #c9c0b2); font-size: 14px; font-weight: 600; }
+.pagina-publica .category-toolbar select { width: auto; min-width: 220px; max-width: 100%; }
+.pagina-publica .category-near-me {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin: 0; padding: 10px 16px;
+    border: 1px solid var(--design-line, rgba(216, 182, 106, .24)); border-radius: 12px; background: transparent;
+    color: var(--spotivity-gold-light, #edca82); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.pagina-publica .category-near-me:hover { border-color: var(--spotivity-gold, #d8b66a); background: rgba(216, 182, 106, .08); }
+.pagina-publica .category-near-me:focus-visible { outline: 2px solid var(--spotivity-gold-light, #edca82); outline-offset: 2px; }
+.pagina-publica .category-near-me svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pagina-publica .category-toolbar-status { flex-basis: 100%; min-height: 1.4em; margin: 0; color: var(--spotivity-muted, #c9c0b2); font-size: 14px; }
+.pagina-publica .category-toolbar-status:empty { display: none; }
+.pagina-publica .home-court-card[hidden] { display: none !important; }
+
+/* Court and base profile */
+.pagina-publica .entity-page .entity-cover {
+    display: block; width: 100%; max-height: 420px; margin: 0 0 20px; border-radius: 18px;
+    object-fit: cover; aspect-ratio: 16 / 9; background: var(--design-field, #2a261b);
+}
+.pagina-publica .entity-heading { display: flex; align-items: center; gap: 16px; }
+.pagina-publica .entity-avatar {
+    flex-shrink: 0; width: 72px; height: 72px; border: 2px solid var(--spotivity-gold, #d8b66a); border-radius: 50%; object-fit: cover;
+}
+.pagina-publica .entity-price { color: var(--spotivity-gold-light, #edca82); font-size: 17px; font-weight: 650; }
+.pagina-publica .base-facilities h2,
+.pagina-publica .base-gallery h2 { margin: 28px 0 12px; color: #fff; font-size: clamp(19px, 2.2vw, 22px); }
+.pagina-publica .base-facilities ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
+.pagina-publica .base-facilities li {
+    padding: 7px 13px; border: 1px solid var(--design-line, rgba(216, 182, 106, .24)); border-radius: 999px;
+    background: rgba(216, 182, 106, .07); color: var(--design-text, #e3d8c2); font-size: 14px;
+}
+.pagina-publica .base-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 10px; margin-bottom: 24px; }
+.pagina-publica .base-gallery-grid img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 14px; object-fit: cover; background: var(--design-field, #2a261b); }
+
+/* Guides */
+.pagina-publica .blog-card { margin: 26px 0 0; padding: 22px 0 0; border-top: 1px solid var(--design-line, rgba(216, 182, 106, .24)); }
+.pagina-publica .blog-card h2 { margin: 0 0 6px; font-size: clamp(20px, 2.4vw, 24px); }
+.pagina-publica .entity-page .blog-card h2 a { color: #fff; text-decoration: none; }
+.pagina-publica .entity-page .blog-card h2 a:hover { color: var(--spotivity-gold-light, #edca82); }
+.pagina-publica .blog-meta { margin: 0 0 8px; color: var(--spotivity-muted, #c9c0b2); font-size: 13px; }
+.pagina-publica .blog-article { max-width: 760px; }
+.pagina-publica .blog-article h2 { margin: 32px 0 10px; color: #fff; font-size: clamp(20px, 2.4vw, 24px); }
+.pagina-publica .blog-article :is(p, li) { color: var(--design-text, #e3d8c2); font-size: 17px; line-height: 1.75; }
+.pagina-publica .blog-article ul { padding-left: 22px; }
+.pagina-publica .blog-article li + li { margin-top: 6px; }
+
+/* The RO/HU/EN pill takes header room: the court search gets narrower so the sport links never touch it. */
+@media (min-width: 1024px) {
+    .pagina-publica { --home-header-field-width: 280px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+    .pagina-publica { --home-header-field-width: min(300px, calc(100vw - 610px)); }
+    .pagina-publica .home-language-switch a { min-width: 0; padding-inline: 6px; font-size: 12px; }
+}
+@media (max-width: 767px) {
+    .pagina-publica .home-language-switch { display: none; }
+    .pagina-publica .home-quick-search { grid-template-columns: 1fr; padding: 12px; }
+    .pagina-publica .home-quick-search .welcome-primary { width: 100%; }
+    .pagina-publica .category-toolbar select { flex: 1 1 100%; min-width: 0; }
+    .pagina-publica .category-near-me { flex: 1 1 100%; justify-content: center; }
+    .pagina-publica .entity-avatar { width: 56px; height: 56px; }
+    .pagina-publica .blog-article :is(p, li) { font-size: 16px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+    .pagina-publica .home-quick-search { grid-template-columns: 1fr 1fr; }
+    .pagina-publica .home-quick-search .welcome-primary { grid-column: 1 / -1; }
+}
+
+/* Admin: base gallery (058). Plain layout; the design AI may restyle it. */
+.admin-base-gallery-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.admin-base-gallery-list li { display: grid; gap: 6px; min-width: 0; }
+.admin-base-gallery-list img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; }
+.admin-base-gallery-list button { min-height: 40px; margin: 0; }

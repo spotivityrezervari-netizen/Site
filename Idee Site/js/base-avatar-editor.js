@@ -160,7 +160,7 @@
                 // protects a successful UPDATE whose acknowledgement was lost.
                 const result = await client.from('baze_sportive').select('*').eq('id', baseId).maybeSingle();
                 if (result.error || result.data?.id !== baseId) return false;
-                if (result.data.poza === path || result.data.poza_profil === path) return true;
+                if (result.data.poza === path || result.data.poza_profil === path || (Array.isArray(result.data.galerie) && result.data.galerie.includes(path))) return true;
                 const { error } = await client.storage.from(bucket).remove([path]);
                 return !error;
             } catch (_) { return false; }

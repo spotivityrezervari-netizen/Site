@@ -46,6 +46,9 @@ const code=name=>readFileSync(join(root,'js',name),'utf8');
    assert.equal((await page.locator('#home-intro-title').textContent()).trim(),'Spotivity',mode);
    assert.equal(await page.locator('.welcome-tagline').innerText(),'A tökéletes helyszín a kívánt tevékenységhez',mode);
    await page.evaluate(()=>window.schimbaLimba('__proto__'));assert.equal(await page.evaluate(()=>window.lang),'ro',mode);
+   // The court chooser lives on the sport page; it must start in the same failing storage mode.
+   await page.goto(site.url+'ro/sporturi/fotbal/',{waitUntil:'networkidle',timeout:90000});
+   await page.waitForFunction(()=>window.spotivityPublicReady===true);
    await page.locator('button.card-sport[data-sport="Fotbal"]').first().click();
    await page.locator('#modal-terenuri').waitFor({state:'visible'});
    assert.deepEqual(errors,[],mode);

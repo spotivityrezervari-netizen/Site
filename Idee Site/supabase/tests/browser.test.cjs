@@ -24,21 +24,35 @@ async function openSport(page, sport) {
     // Hidden desktop navigation still exposes its native URL on a phone.
     if (await link.isVisible()) await link.click();
     else await page.goto(new URL(url, page.url()).href, {waitUntil:'networkidle'});
-    await page.waitForURL(new URL(`terenuri/${sportSlugs[sport]}/`, base).href);
+    // The link carries the page language: ro/sporturi/…, hu/sportok/…, en/sports/….
+    await page.waitForURL(new URL(url, page.url()).href);
     await page.waitForLoadState('networkidle');
   }
   await page.evaluate(() => { window.__sameDocument = true; });
   await button.click();
   await page.locator('#modal-terenuri').waitFor({state:'visible'});
-  // Same document; the list shows its own address, terenuri/<sport>/ (owner request 22.11.2026).
-  await page.waitForURL(new URL(`terenuri/${sportSlugs[sport]}/`, base).href);
+  // Same document; the list shows the sport page address, ro/sporturi/<sport>/, or the
+  // city-sport page, ro/<oras>/<sport>/, when a city is chosen (SEO, 14.12.2026).
+  // The hu and en pages use their own words, e.g. hu/sportok/labtenisz/.
+  const language = await page.evaluate(() => window.lang);
+  const slug = language === 'ro' ? sportSlugs[sport] : '[a-z0-9-]+';
+  await page.waitForURL(url => url.origin === new URL(base).origin && new RegExp(`^/${language}/[a-z0-9-]+/${slug}/$`).test(url.pathname));
   assert.equal(await page.evaluate(() => window.__sameDocument), true, 'The reservation action opens the chooser without a document change');
+}
+// The city filter is a hidden field since the SEO change (14.12.2026); the visible
+// choosers (quick search, sport-page toolbar) set it exactly like this.
+async function chooseCity(page, city) {
+  await page.locator('#filtru-oras-global').evaluate((select, value) => {
+    if (![...select.options].some(option => option.value === value)) throw new Error('City option missing: '+value);
+    select.value = value; select.dispatchEvent(new Event('change', {bubbles: true}));
+  }, city);
 }
 async function returnHome(page) {
   await page.evaluate(() => window.SpotivityNavigation?.whenSettled?.());
   if (!await page.locator('body').getAttribute('data-category-sport') && !await page.locator('body').getAttribute('data-court-id') && !await page.locator('body').getAttribute('data-base-id')) return;
   await page.locator('#home-brand').click();
-  await page.waitForURL(new URL(base).href);
+  // The brand opens the home of the page language: /, hu/ or en/.
+  await page.waitForURL(url => url.origin === new URL(base).origin && /^\/(?:hu\/|en\/)?$/.test(url.pathname));
   await page.waitForLoadState('networkidle');
 }
 const screenshotDir = process.env.SPOTIVITY_TEST_SCREENSHOT_DIR;
@@ -389,7 +403,7 @@ async function openProfile(page) {
     assert.equal(await searchPage.locator('#filtru-ora').inputValue(),'12:00');
     await searchPage.locator('#filtru-nume').fill('retained draft');
     await searchPage.locator('#inchide-terenuri').click();
-    await searchPage.locator('#filtru-oras-global').selectOption('Târgu Mureș');
+    await chooseCity(searchPage,'Târgu Mureș');
     await openSport(searchPage,'Fotbal');
     assert.equal(await searchPage.locator('#filtru-nume').inputValue(),'');
     await assertCourtNames(searchPage,[searchCourt]);
@@ -509,8 +523,9 @@ async function openProfile(page) {
     await page.locator('#modal-rezervare').waitFor({state:'hidden'});
     assert.equal(await page.locator('#modal-terenuri').isVisible(),false);
     assert.equal(await page.locator('#fundal-imagine-sport').evaluate(node=>node.style.opacity),'0');
-    assert.equal(await page.locator('.home-sport-hero').count(),sports.length);
-    assert.equal(await page.locator('body').getAttribute('data-category-sport'),null);
+    // The booking started on the football page (SEO, 14.12.2026), so the visitor stays on it.
+    assert.equal(await page.locator('.home-sport-hero').count(),1);
+    assert.equal(await page.locator('body').getAttribute('data-category-sport'),'Fotbal');
     const notice=page.locator('#confirmare-rezervare');
     await notice.waitFor({state:'visible'});
     assert.equal(await notice.getAttribute('role'),'dialog');
@@ -1082,7 +1097,7 @@ async function openProfile(page) {
     assert.equal(await mobile.locator('#btn-welcome-reserve').evaluate(node=>node===document.activeElement),true);
     pass('the welcome booking button directly lists published courts across sports and returns focus on close');
     assert.equal(await mobile.locator('.home-sport-hero').count(),sports.length);
-    assert.equal(await mobile.locator('.card-sport[data-sport]').count(),sports.length);
+    assert.equal(await mobile.locator('a.home-sport-link[data-sport-page]').count(),sports.length,'Each sport section links its sport page');
     assert.equal(await mobile.locator('#home-brand img').evaluate(image=>image.src),new URL('assets/imagini/spotivity-96.png',base).href);
     await assertSportImageLoaded(mobile.locator('#home-brand img'));
     const appearanceRows=await serial(async()=>{
@@ -1126,12 +1141,12 @@ async function openProfile(page) {
     const footStrip=mobile.locator('[data-home-courts="Tenis Picior"]');
     assert.deepEqual(await footStrip.locator('[data-discovery-court]').evaluateAll(nodes=>nodes.map(node=>node.dataset.discoveryCourt)),[String(footCourt.id)]);
     assert.equal(await mobile.locator(`[data-home-courts="Fotbal"] [data-discovery-court="${footCourt.id}"]`).count(),0);
-    await mobile.locator('#filtru-oras-global').selectOption('Test City');
+    await chooseCity(mobile,'Test City');
     assert.equal(await footStrip.locator('[data-discovery-court]').count(),0);
-    await mobile.locator('#filtru-oras-global').selectOption(longCity);
+    await chooseCity(mobile,longCity);
     assert.deepEqual(await footStrip.locator('[data-discovery-court]').evaluateAll(nodes=>nodes.map(node=>node.dataset.discoveryCourt)),[String(footCourt.id)]);
     assert.equal(await mobile.locator('[data-home-courts="Fotbal"] [data-discovery-court]').count(),0);
-    await mobile.locator('#filtru-oras-global').selectOption('ALL');
+    await chooseCity(mobile,'ALL');
     await openSport(mobile,'Fotbal');
     await assertCourtNames(mobile,['Court A']);
     await mobile.locator('#inchide-terenuri').click();
@@ -1144,7 +1159,10 @@ async function openProfile(page) {
 
     await returnHome(mobile);
     for (const [language,label] of [['hu','Lábtenisz'],['en','Foot tennis'],['ro','Tenis de picior']]) {
-      await mobile.evaluate(language=>window.schimbaLimba(language),language);
+      // Each language has its own home page since the SEO change (14.12.2026).
+      await mobile.goto(new URL(language === 'ro' ? '' : `${language}/`, base).href, {waitUntil:'networkidle'});
+      await mobile.evaluate(()=>window.spotivityDiscoveryReady);
+      assert.equal(await mobile.evaluate(()=>window.lang),language);
       assert.equal(await mobile.locator('[data-home-sport="Tenis Picior"] .home-sport-heading').innerText(),label);
       assert.equal(await mobile.locator('.home-desktop-nav [data-sport-target="Tenis Picior"]').innerText(),label);
       assert.equal(await mobile.locator('#home-mobile-menu [data-sport-target="Tenis Picior"]').innerText(),label);
@@ -1204,9 +1222,10 @@ async function openProfile(page) {
       await mobile.setViewportSize({width,height:844});
       await mobile.evaluate(()=>window.scrollTo(0,0));
       await assertFits(mobile,'.home-main',`stacked homepage ${width}px`);
-      await assertFits(mobile,'#home-city-region',`homepage city and language controls ${width}px`);
-      const headerControls=await mobile.evaluate(()=>['home-brand','home-nav-search','btn-top-cont','btn-mobile-menu','filtru-oras-global','selector-limba'].map(id=>{
-        const node=document.getElementById(id),box=node.getBoundingClientRect();
+      await assertFits(mobile,'#home-quick-search',`homepage quick search ${width}px`);
+      assert.equal(await mobile.locator('.home-city-region, #selector-limba').count(),0,'The top city/language bar is gone');
+      const headerControls=await mobile.evaluate(()=>['#home-brand','#home-nav-search','#btn-top-cont','#btn-mobile-menu','.home-language-switch'].map(id=>{
+        const node=document.querySelector(id),box=node.getBoundingClientRect();
         return {id,left:box.left,right:box.right,top:box.top,bottom:box.bottom,visible:!!(box.width && box.height && getComputedStyle(node).visibility!=='hidden')};
       }).filter(control=>control.visible));
       if (screenshotDir) await mobile.screenshot({path:join(screenshotDir,`spotivity-public-header-${width}.png`)});
@@ -1216,7 +1235,7 @@ async function openProfile(page) {
         assert.ok(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1 || Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1,
           JSON.stringify({width,overlapping:[a,b]}));
       }
-      assert.equal(await mobile.locator('#filtru-oras-global').isVisible(),true);
+      assert.equal(await mobile.locator('#filtru-oras-global').isVisible(),false,'The global city field is hidden; quick search and sport pages choose the city');
       assert.equal(await mobile.locator('#home-nav-search').isVisible(),true);
       const desktopNav=mobile.locator('.home-desktop-nav');
       const hamburger=mobile.locator('#btn-mobile-menu');
@@ -1284,20 +1303,23 @@ async function openProfile(page) {
         await mobile.locator('#inchide-terenuri').click();
       }
       pass(`homepage navigation and sport menu fit ${width}px, load category pages and preserve all chooser filters`);
-      await returnHome(mobile);
+      // Since the SEO change (14.12.2026) the chooser opens from the sport page,
+      // ro/sporturi/baschet/; the page is scrolled first so the lock is visible.
+      await mobile.goto(new URL('ro/sporturi/baschet/',base).href,{waitUntil:'networkidle'});
+      await mobile.evaluate(()=>window.spotivityDiscoveryReady);
       const lowerSport=mobile.locator('.card-sport[data-sport="Baschet"]');
-      await lowerSport.evaluate(node=>window.scrollTo({top:node.closest('.home-sport-hero').offsetTop,behavior:'instant'}));
-      await lowerSport.scrollIntoViewIfNeeded();
+      await lowerSport.evaluate(node=>window.scrollTo({top:Math.max(1,node.getBoundingClientRect().top+window.scrollY-160),behavior:'instant'}));
       const originalScroll=await mobile.evaluate(()=>window.scrollY);
-      assert.ok(originalScroll>0,`The stacked homepage must scroll to basketball at ${width}px`);
+      assert.ok(originalScroll>0,`The basketball page must scroll before the chooser opens at ${width}px`);
       const chooserUrl=mobile.url();
       // Playwright may scroll a partially visible target again before clicking.
       // The lock must preserve the position at activation, before the app opens it.
       await lowerSport.evaluate(node=>{window.chooserActivationScroll=null;node.addEventListener('click',()=>{window.chooserActivationScroll=window.scrollY;},{capture:true,once:true});});
       await lowerSport.click();
       await mobile.locator('#modal-terenuri').waitFor({state:'visible'});
-      // Same document; the basketball list shows its own address.
-      await mobile.waitForURL(new URL('terenuri/baschet/',chooserUrl).href);
+      // Same document; the basketball list keeps the sport (or city-sport) address.
+      await mobile.waitForURL(url => /^\/ro\/[a-z0-9-]+\/baschet\/$/.test(url.pathname));
+      assert.equal(new URL(chooserUrl).origin,new URL(mobile.url()).origin);
       assert.equal(await mobile.evaluate(()=>window.chooserActivationScroll!==undefined),true,'The homepage basketball action opens the chooser directly');
       const categoryScroll=await mobile.evaluate(()=>window.chooserActivationScroll);
       assert.ok(Number.isFinite(categoryScroll)&&categoryScroll>0,'The chooser records the real click position');
@@ -1315,8 +1337,9 @@ async function openProfile(page) {
       await mobile.mouse.wheel(0,250);
       await mobile.waitForFunction(previous=>window.scrollY>previous,categoryScroll,{timeout:3000});
       assert.ok((await mobile.evaluate(()=>window.scrollY))>categoryScroll,`Closing the chooser must restore homepage scrolling at ${width}px`);
-      pass(`homepage scroll remains locked under the direct chooser and returns to its original position at ${width}px`);
+      pass(`sport page scroll remains locked under the direct chooser and returns to its original position at ${width}px`);
       await mobile.evaluate(()=>window.scrollTo(0,0));
+      await returnHome(mobile);
       await openProfile(mobile);
       await mobile.locator('#modal-auth').waitFor({state:'visible'});
       await mobile.locator('#tab-register').click();
@@ -1394,16 +1417,19 @@ async function openProfile(page) {
     await basesPage.evaluate(()=>window.spotivityDiscoveryReady);
     assert.equal(await basesPage.locator('.home-nav [data-bases-target]').count(),0);
     assert.equal(await basesPage.locator('.home-explore-button').count(),0);
+    // Since the SEO change (14.12.2026) each homepage sport links its own sport page.
     for (const sport of sports) {
-      assert.equal(await basesPage.locator(`[data-home-sport="${sport}"] .home-hero-actions button`).count(),1);
-      assert.equal(await basesPage.locator(`[data-home-sport="${sport}"] .home-hero-actions button`).innerText(),'Rezervă un teren');
-      assert.equal(await basesPage.locator(`[data-home-sport="${sport}"] .home-hero-actions button`).getAttribute('data-sport'),sport);
+      const action=basesPage.locator(`[data-home-sport="${sport}"] .home-hero-actions a.home-sport-link`);
+      assert.equal(await action.count(),1);
+      assert.equal(await action.innerText(),'Vezi terenurile');
+      assert.equal(await action.getAttribute('data-sport-page'),sport);
+      assert.equal(await action.evaluate(node=>node.href),new URL(`ro/sporturi/${sportSlugs[sport]}/`,base).href);
     }
     assert.deepEqual((await basesPage.locator('[data-home-base-id]').evaluateAll(nodes=>nodes.map(node=>node.dataset.homeBaseId))).sort(),[baseIds.a,baseIds.b]);
     assert.ok((await basesPage.locator('#home-bases-directory').innerText()).includes(unsafeBaseName));
     assert.equal(await basesPage.evaluate(()=>window.__baseXss),undefined);
     pass('homepage has one reservation action per sport, safe sports-base cards in a separate section and global search in navigation');
-    await basesPage.locator('#filtru-oras-global').selectOption('Târgu Mureș');
+    await chooseCity(basesPage,'Târgu Mureș');
     await basesPage.waitForFunction(()=>!document.querySelector('[data-home-courts="Baschet"] [data-discovery-court]'));
     const localIds=await basesPage.locator('.home-courts-strip [data-discovery-court]').evaluateAll(nodes=>nodes.map(node=>node.dataset.discoveryCourt));
     assert.ok(localIds.includes(String(baseCourts.a2)));
@@ -1459,7 +1485,7 @@ async function openProfile(page) {
       if (screenshotDir) await basesPage.screenshot({path:join(screenshotDir,`spotivity-discovery-${width}.png`),fullPage:true});
     }
     pass('global search, compact horizontal court strips and sports-base section fit 320, 390, 768 and 1440 px with a keyboard-accessible mobile menu and modal');
-    await basesPage.locator('#filtru-oras-global').selectOption('ALL');
+    await chooseCity(basesPage,'ALL');
     await basesPage.locator('#btn-home-baze').click();
     await basesPage.locator('#modal-baze-sportive').waitFor({state:'visible'});
     await basesPage.locator(`[data-base-id="${baseIds.a}"]`).waitFor();
@@ -1498,7 +1524,7 @@ async function openProfile(page) {
     pass('copying a sports-base link includes its public UUID, readable name and city while stripping unrelated query parameters and authentication fragments');
     await basesPage.locator('#inchide-baze-sportive').click();
     await basesPage.evaluate(()=>history.replaceState(null,'',location.pathname));
-    await basesPage.locator('#filtru-oras-global').selectOption('București');
+    await chooseCity(basesPage,'București');
     await basesPage.locator('#btn-home-baze').click();
     await basesPage.locator(`[data-base-id="${baseIds.b}"]`).waitFor();
     assert.equal(await basesPage.locator('[data-base-id]').count(),1);
