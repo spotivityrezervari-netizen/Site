@@ -99,14 +99,43 @@
     }
 }
 /* Laptops and tablets: no room beside the card, so the logo sits in the hero's top-right
-   corner and the hero gets that room on top (the handoff's phone layout). */
-@media (max-width: 1439px) {
+   corner and the hero gets that room on top. */
+@media (min-width: 768px) and (max-width: 1439px) {
     .pagina-publica .home-welcome { position: relative; padding-top: 176px; }
     .fir-logo { width: 132px; top: 24px; right: 28px; }
 }
+
+/* Phones: the desktop composition, scaled down (owner, 14.12: "cât mai aproape de desktop").
+   The gallery card narrows to 72% of the column and the logo stands out behind its right
+   edge, centred on it; the dots sit under the card. The sport photos leave a lane on the
+   left for the thread, its rings beside the titles, as on desktop. */
 @media (max-width: 767px) {
-    .pagina-publica .home-welcome { padding-top: 150px; }
-    .fir-logo { width: 118px; top: 20px; right: 16px; }
+    .pagina-publica .welcome-visual { position: relative; }
+    .fir-logo {
+        --fir-size: min(200px, 52vw);
+        width: var(--fir-size);
+        left: calc(72% - var(--fir-size) / 2);
+        /* card height = 72% of the column / 1.5 (+4px frame padding above): centre on it */
+        top: calc((100vw - 48px) * .24 + 4px - var(--fir-size) / 2);
+        filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .45));
+    }
+    .pagina-publica .welcome-art { width: 72%; }
+    .pagina-publica .welcome-gallery-controls { width: 72%; }
+    .pagina-publica .welcome-gallery-controls button { flex-basis: 34px; width: 34px; height: 40px; }
+}
+/* Phones and tablets: a lane on the left for the thread, as on desktop. The sport photos are
+   a little smaller; the blocks below them (open matches, sports bases, club registration)
+   keep the same left edge, so the thread never runs behind them. */
+@media (max-width: 1023px) {
+    .pagina-publica .home-shell.fir-on .home-bases-section { padding-left: 56px; padding-right: 16px; }
+    .pagina-publica .home-shell.fir-on .club-registration-section { width: calc(100% - 72px); margin-left: 56px; margin-right: 16px; }
+    .pagina-publica .home-shell.fir-on .home-sport-hero .home-hero-art {
+        width: calc(100% - 72px);
+        justify-self: end;
+        margin-right: 16px;
+    }
+    .pagina-publica .home-shell.fir-on .home-sport-hero .home-hero-copy { padding-left: 56px; padding-right: 16px; }
+    .pagina-publica .home-shell.fir-on .home-sport-hero .home-courts-wrap { padding-left: 56px; }
 }
 
 /* The small logo that ends the thread, at the top of the footer. */

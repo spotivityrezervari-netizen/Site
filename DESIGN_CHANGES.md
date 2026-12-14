@@ -3,6 +3,14 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-14 (78): "Firul Spotivity" on phones and tablets: the desktop composition (done by Claude; owner: „pe desktop arată bine, pe telefon nu prea, micșorează imaginile, fă să fie cât mai aproape de desktop”, frontend-design skill applied)
+
+- Phones (≤767px): the hero logo no longer sits in the top-right corner (the 150px empty band above the title is gone). As on desktop, it stands out behind the right edge of the gallery card: card and dots at 72% of the column, logo `min(200px, 52vw)` centred on the card's right edge (pure CSS, `css/home-thread.css`).
+- Phones and tablets (≤1023px, homepage only via `.home-shell.fir-on`): a 56px lane on the left for the thread, as on desktop. Sport photos `calc(100% - 72px)` wide (smaller), their title/button and court rows shifted with them; `.home-bases-section` and `.club-registration-section` keep the same left edge, so the thread never runs behind them.
+- `js/home-thread.js`: lane = 36px left of the content when the margin is ≥76px, 26px when it is 40–75px (small rings), right screen edge only below 40px (`edge`, previously `narrow`).
+- 768–1439px keep the logo in the hero corner (no room beside the card). Desktop ≥1440px unchanged.
+- `home-thread.css?v=2`, `home-thread.js?v=2`. Checked at 390x844, 360x740, 820x1180, 1528x684.
+
 ## 2026-12-14 (77): "Firul Spotivity": line logo, thread and rolling balls on the homepage (done by Claude; owner: „Citește Predare design Firul Spotivity/INSTRUCTIUNI-PENTRU-AI.md și implementează pe pagina principală”)
 
 - Source: the owner-approved handoff `Desktop\Spotivity\Predare design Firul Spotivity` (mockup `previzualizare/macheta-pagina-principala.html`, `skill/SKILL.md`, `cod/fir-si-mingi.*`). Teal "Arena" tokens only.

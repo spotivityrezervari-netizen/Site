@@ -30,7 +30,7 @@
     };
 
     // ---- the thread -------------------------------------------------------------------
-    let narrow = false, lane = 0;
+    let narrow = false, edge = false, lane = 0;
     function draw() {
         const W = shell.clientWidth;
         // Left lane: just outside the widest content of the sport sections (photo or court row).
@@ -40,10 +40,13 @@
                 if (visible(part)) left = Math.min(left, box(part).x);
             }
         }
-        narrow = left - 36 < 40;
+        // Wide margin: the lane 36px left of the content. Phones keep a 56px lane on the left
+        // (css/home-thread.css): smaller rings, 26px from the photos. With no room at all
+        // (a tablet layout), the thread runs along the right edge.
+        narrow = left < 76;
+        edge = left < 40;
         shell.classList.toggle('fir-narrow', narrow);
-        // Phones and small tablets: the thread runs along the right edge.
-        lane = narrow ? W - 8 : left - 36;
+        lane = edge ? W - 8 : left - (narrow ? 26 : 36);
         for (let i = 0; i < sections.length; i++) {
             const title = sections[i].querySelector('h2') || sections[i];
             const s = box(sections[i]), t = box(title);
@@ -61,7 +64,7 @@
         if (corner) {
             // Out of the corner to the right edge first, so the thread never crosses the gallery.
             d = `M${sx},${sy} C${sx},${sy + 24} ${ed},${sy + 10} ${ed},${sy + 44}`;
-            if (narrow) d += ` L${pts[0].x},${pts[0].y}`;
+            if (edge) d += ` L${pts[0].x},${pts[0].y}`;
             else d += ` L${ed},${gap - r} C${ed},${gap} ${ed},${gap} ${ed - r},${gap} L${pts[0].x + r},${gap} C${pts[0].x},${gap} ${pts[0].x},${gap} ${pts[0].x},${pts[0].y}`;
         } else {
             d = `M${sx},${sy} C${sx},${gap} ${sx},${gap} ${sx - r},${gap} L${pts[0].x + r},${gap} C${pts[0].x},${gap} ${pts[0].x},${gap} ${pts[0].x},${pts[0].y}`;
