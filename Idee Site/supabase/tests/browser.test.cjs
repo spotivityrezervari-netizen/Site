@@ -1448,6 +1448,19 @@ async function openProfile(page) {
     await basesPage.locator('#home-search-input').fill('Terenul ascuns al bazei');
     assert.equal(await basesPage.locator('#home-search-results [data-discovery-court]').count(),0);
     assert.match(await basesPage.locator('#home-search-results').innerText(),/Nu am găsit/);
+    // Sports bases are found by name or city (14.12.2026): only bases with a
+    // published court, listed above the courts, linking their own page.
+    await basesPage.locator('#home-search-input').fill('baza');
+    await basesPage.locator(`#home-search-results [data-search-base-id="${baseIds.b}"]`).waitFor();
+    assert.deepEqual((await basesPage.locator('#home-search-results [data-search-base-id]').evaluateAll(nodes=>nodes.map(node=>node.dataset.searchBaseId))).sort(),[baseIds.a,baseIds.b].sort());
+    await basesPage.locator('#home-search-input').fill('București');
+    await basesPage.locator(`#home-search-results [data-search-base-id="${baseIds.b}"]`).waitFor();
+    assert.equal(await basesPage.locator('#home-search-results [data-search-base-id]').count(),1);
+    assert.match(await basesPage.locator(`#home-search-results [data-search-base-id="${baseIds.b}"]`).evaluate(node=>node.href),new RegExp(`/ro/bucuresti/baza-b/$|[?&]baza=${baseIds.b}`));
+    assert.deepEqual((await basesPage.locator('#home-search-results [data-discovery-court]').evaluateAll(nodes=>nodes.map(node=>node.dataset.discoveryCourt))).sort(),[String(baseCourts.b1),String(baseCourts.b2)].sort());
+    assert.equal(await basesPage.locator('#home-search-results .home-search-bases').evaluate(node=>node.compareDocumentPosition(node.parentElement.querySelector('[data-discovery-court]'))&Node.DOCUMENT_POSITION_FOLLOWING),4);
+    await basesPage.locator('#home-search-input').fill('ascuns');
+    assert.equal(await basesPage.locator('#home-search-results [data-search-base-id]').count(),0);
     await basesPage.locator('#home-search-input').fill('Baza B Baschet');
     await basesPage.locator(`#home-search-results [data-discovery-court="${baseCourts.b1}"]`).click();
     await basesPage.locator('#modal-rezervare').waitFor({state:'visible'});
