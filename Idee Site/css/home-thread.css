@@ -142,8 +142,12 @@
 
 /* The logo that ends the thread, at the top of the footer: the hero logo again (stitch ring,
    shadow), smaller (owner, 14.12: the plain small one looked worse than the one on top). */
-.fir-end { display: block; width: 120px; height: 120px; margin: 56px auto 22px; pointer-events: none; overflow: visible; filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .45)); }
-@media (max-width: 767px) { .fir-end { width: 104px; height: 104px; } }
+/* Same size as the hero logo on every screen (owner: "nu e același logo sus și jos": at a
+   third of the size its lines looked thinner and busier). */
+.fir-end { --fir-end-size: 260px; display: block; width: var(--fir-end-size); height: var(--fir-end-size); margin: 64px auto 28px; pointer-events: none; overflow: visible; filter: drop-shadow(0 24px 48px rgba(0, 0, 0, .45)); }
+@media (min-width: 1440px) { .fir-end { --fir-end-size: min(370px, 25vw); } }
+@media (min-width: 768px) and (max-width: 1439px) { .fir-end { --fir-end-size: 220px; } }
+@media (max-width: 767px) { .fir-end { --fir-end-size: min(200px, 52vw); filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .45)); } }
 
 /* The rolling balls: line art in three depths, shaded; half outside the page. */
 .fir-ball { position: absolute; display: block; width: clamp(320px, 40vw, 600px); aspect-ratio: 1; will-change: transform; }

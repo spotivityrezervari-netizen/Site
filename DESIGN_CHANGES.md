@@ -3,6 +3,10 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-14 (81): Footer logo at the hero logo's size (owner: „nu e același logo sus și jos”)
+
+- Same symbol, but at a third of the size its strokes looked thinner and the football side busier. `#fir-end` now matches the hero logo: `min(370px, 25vw)` from 1440px, `min(200px, 52vw)` on phones, 220px in between; same drop shadow. `home-thread.css?v=5`.
+
 ## 2026-12-14 (80): Footer logo like the hero logo; smooth rolling balls (owner: „schimbă logo-ul de jos… cu cel de sus”; „fă mișcarea mingilor mai smooth… sacadat”)
 
 - `#fir-end` gets the hero's stitch ring (`.fir-stitch`) and drop shadow; 120px (104px on phones) instead of 64px. The thread still ends at its top, into the S curve.
