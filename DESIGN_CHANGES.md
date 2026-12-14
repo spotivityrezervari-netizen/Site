@@ -3,6 +3,22 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-14 (77): "Firul Spotivity": line logo, thread and rolling balls on the homepage (done by Claude; owner: „Citește Predare design Firul Spotivity/INSTRUCTIUNI-PENTRU-AI.md și implementează pe pagina principală”)
+
+- Source: the owner-approved handoff `Desktop\Spotivity\Predare design Firul Spotivity` (mockup `previzualizare/macheta-pagina-principala.html`, `skill/SKILL.md`, `cod/fir-si-mingi.*`). Teal "Arena" tokens only.
+- Restore point: tag `design-before-fir` (813ea8f, teal Arena with the 3D-icon background). The gold experiment as it was on disk: tag `design-checkpoint-2026-12-14`.
+- New `css/home-thread.css?v=1` and `js/home-thread.js?v=1` (external, CSP-safe); `index.html`:
+  - one hidden `<svg class="fir-defs">` with the logo `<symbol id="sLogoS">`, the thread gradient and the ball depth mask;
+  - `#fir-balls` and `#fir-thread` as the first children of `.home-shell` (z-index -1: above the page background, under all content);
+  - `#fir-logo` in `.welcome-visual`, a `.fir-node` ring in each `section.home-sport-hero`, `#fir-end` at the top of the footer.
+- Hero logo: ≥1440px it stands out to the right of the gallery card, centred on the card, never past the screen edge. Below 1440px there is no room beside the card, so it sits in the hero's top-right corner (132px; 118px on phones) and the hero gets that room on top. This is the handoff's phone layout, used up to 1439px.
+- Thread: 2.5px `#2f5a5e`, a `#9fb7b0` point at its tip, drawn while scrolling. On wide screens it runs in the left margin, just outside the photos and court rows. When that margin is under 40px (phones, tablets), it runs along the right edge with smaller rings. The thread layer is clipped to the page, so it can never cause sideways scroll.
+- Balls: football, basketball, tennis, volleyball, then football at foot tennis. They alternate right and left, half outside the page, roll in 3D while scrolling, and are drawn in one `requestAnimationFrame`. Balls far from the screen are skipped.
+- Only on the full homepage (all five sport sections visible). Sport, city and base pages share the template and stay plain.
+- Reduced motion: the thread is fully drawn, every ring lit, the balls still. Print hides all decoration. Every piece is `aria-hidden`, does not take focus and has `pointer-events: none`.
+- **Page background:** the Arena picture with 3D icons is gone on every page built from `index.html` (`.home-shell::after` keeps only the grain; `::before` is the teal gradient `#041c1b` → `#031817` → `#011012`). Reason: the approved mockup and the design skill (§4, §7) allow only the logo and the thread as decoration. To bring the icons back, delete the first `.home-shell::after` / `::before` block in `home-thread.css`.
+- Checked at 1528x684, 1920x1080, 1440x900, 1366x768, 1024x768, 820x1180, 390x844 (top, sections, footer), with reduced motion, and on a sport page. New test: `supabase/tests/home-thread-browser.test.cjs`.
+
 ## 2026-11-29 (68): Catalog pages spacing (/terenuri/, sport/city, court and base pages) (done by Claude, owner: "la /terenuri/ nu sunt bine așezate, titlul e prea aproape de scris, după vin distanțe prea mari")
 
 - Restore point: tag `design-before-catalog-layout` (c696280).

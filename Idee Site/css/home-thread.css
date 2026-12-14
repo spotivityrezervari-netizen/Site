@@ -1,0 +1,139 @@
+/* "Firul Spotivity" (14.12.2026): the line logo beside the hero gallery, the thread that runs
+ * from it past every sport to the footer logo, and the rolling line-art balls behind the page.
+ * Owner-approved handoff "Predare design Firul Spotivity"; values from its fir-si-mingi.css
+ * (last value of each repeated rule). Teal "Arena" tokens only: no glow, no gold.
+ * Drawn by js/home-thread.js; the thread, rings and balls appear only on the full homepage. */
+
+.pagina-publica .home-shell { --logo-ink: #e8f1ee; --logo-accent: #2f5a5e; }
+
+/* The logo and the thread are the only decoration (design skill §4): the Arena picture with
+   its 3D icons leaves the page background; the teal gradient and the fine grain stay. */
+.pagina-publica .home-shell::after {
+    background-color: transparent;
+    background-image: var(--design-bg-grain);
+    background-repeat: repeat;
+    background-size: 180px 180px;
+    background-position: 0 0;
+}
+.pagina-publica .home-shell::before { background: linear-gradient(180deg, #041c1b 0%, #031817 40%, #011012 100%); }
+
+/* Shared defs (logo symbol, thread gradient, ball depth mask): no box of their own. */
+.fir-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+
+/* Layers behind the content: under everything in the page, above the background. */
+.fir-balls,
+.fir-thread {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    display: none;
+}
+.fir-balls { overflow: hidden; }
+/* Clipped to the page: a thread drawn for an older width can never widen the page. */
+.fir-thread { width: 100%; height: 100%; overflow: hidden; }
+.home-shell.fir-on > .fir-balls,
+.home-shell.fir-on > .fir-thread { display: block; }
+
+/* The thread: matte teal, 2.5 wide; a small #9fb7b0 point at its tip. */
+#fir-line { fill: none; stroke: url(#fir-gradient); stroke-width: 2.5; stroke-linecap: round; }
+#fir-comet circle { fill: #9fb7b0; }
+
+/* A ring at every sport section, filled when the thread reaches it. */
+.fir-node {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    display: none;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    border: 2px solid #1f3a3d;
+    border-radius: 50%;
+    background: #031817;
+    pointer-events: none;
+    transition: border-color .5s;
+}
+.fir-node::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: #2f5a5e;
+    transform: scale(0);
+    transition: transform .5s;
+}
+.fir-node.lit { border-color: #2f5a5e; }
+.fir-node.lit::after { transform: scale(1); }
+.home-shell.fir-on .fir-node { display: block; }
+/* Along the screen edge (phones, tablets) the rings are smaller, clear of the photos. */
+.home-shell.fir-narrow .fir-node { width: 16px; height: 16px; margin: -8px 0 0 -8px; }
+.home-shell.fir-narrow .fir-node::after { inset: 3px; }
+
+/* The hero logo: large beside the gallery, the photo card in front of it. */
+.fir-logo {
+    position: absolute;
+    z-index: 0;
+    display: block;
+    aspect-ratio: 1;
+    pointer-events: none;
+    filter: drop-shadow(0 24px 48px rgba(0, 0, 0, .45));
+}
+.fir-logo .fir-stitch { fill: none; stroke: #9fb7b0; stroke-opacity: .38; stroke-width: .9; stroke-linecap: round; stroke-dasharray: 0 4.2; }
+.pagina-publica .welcome-art { z-index: 1; }
+
+/* Wide screens: the logo stands out to the right of the gallery card, never past the screen
+   edge. It is placed against the full-width main area (not the hero box, which it would
+   overflow); js/home-thread.js centres it on the card. The values below are the fallback:
+   the hero is at most 1200px wide, its gallery ends at 50% + 568px, the free strip beyond
+   it is 50vw - 580px. */
+@media (min-width: 1440px) {
+    .pagina-publica .home-main { position: relative; }
+    .fir-logo {
+        --fir-size: min(370px, 25vw);
+        width: var(--fir-size);
+        left: var(--fir-x, calc(50% + 568px - var(--fir-size) + min(var(--fir-size) / 2, 50vw - 580px)));
+        top: var(--fir-y, 360px);
+        transform: translateY(-50%);
+    }
+}
+/* Laptops and tablets: no room beside the card, so the logo sits in the hero's top-right
+   corner and the hero gets that room on top (the handoff's phone layout). */
+@media (max-width: 1439px) {
+    .pagina-publica .home-welcome { position: relative; padding-top: 176px; }
+    .fir-logo { width: 132px; top: 24px; right: 28px; }
+}
+@media (max-width: 767px) {
+    .pagina-publica .home-welcome { padding-top: 150px; }
+    .fir-logo { width: 118px; top: 20px; right: 16px; }
+}
+
+/* The small logo that ends the thread, at the top of the footer. */
+.fir-end { display: block; width: 64px; height: 64px; margin: 56px auto 18px; pointer-events: none; }
+
+/* The rolling balls: line art in three depths, shaded; half outside the page. */
+.fir-ball { position: absolute; display: block; width: clamp(320px, 40vw, 600px); aspect-ratio: 1; will-change: transform; }
+.fir-ball .disc { fill: url(#fir-disc); }
+.fir-ball .shade { fill: url(#fir-shade); }
+.fir-ball .rim { fill: none; stroke: #9fb7b0; stroke-opacity: .26; stroke-width: 1.4; }
+.fir-ball .hl { fill: none; stroke: #c9dad5; stroke-opacity: .22; stroke-width: 1.2; stroke-linecap: round; }
+.fir-ball :is(.b1, .b2, .b3, .h1, .h2, .h3) { fill: none; stroke: #c9dad5; stroke-linecap: round; stroke-linejoin: round; }
+.fir-ball .b1 { stroke-opacity: .34; stroke-width: 1.7; }
+.fir-ball .b2 { stroke-opacity: .18; stroke-width: 1.35; }
+.fir-ball .b3 { stroke-opacity: .1; stroke-width: 1.1; }
+.fir-ball .h1 { stroke-opacity: .38; stroke-width: 2.6; }
+.fir-ball .h2 { stroke-opacity: .2; stroke-width: 2.1; }
+.fir-ball .h3 { stroke-opacity: .09; stroke-width: 1.5; }
+.fir-ball.k-bball :is(.b1, .b2, .b3) { stroke-width: 2.3; }
+.fir-ball.k-tennis .b1 { stroke-width: 2.3; stroke-opacity: .5; }
+.fir-ball.k-tennis .b3 { stroke-width: 1.5; stroke-opacity: .16; }
+.fir-ball .bf { fill: #2f5a5e; fill-opacity: .28; }
+@media (max-width: 767px) { .fir-ball { opacity: .7; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .fir-node, .fir-node::after { transition: none; }
+}
+@media print {
+    .fir-balls, .fir-thread, .fir-node, .fir-logo, .fir-end { display: none !important; }
+}
