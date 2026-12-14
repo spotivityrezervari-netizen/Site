@@ -3,6 +3,12 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-14 (79): Phones and tablets: the thread tip follows the screen (owner: „să meargă mai încet linia pe telefon… măcar să se vadă vârful cum coboară”)
+
+- On phones the line was drawn by scroll share of its whole length, so its tip ran below the screen. Now, when the rings are small (`fir-narrow`, lane < 76px), `draw()` samples the lowest y reached every 6px along the path, and `progress()` draws up to the point where the path reaches 60% of the screen height: the tip stays visible there and comes down exactly as fast as the page scrolls. Rings light at the same height. Tip radius 4.2px on these screens (3.2 on desktop).
+- Desktop (lane ≥ 76px) unchanged. Reduced motion: still drawn in full.
+- `home-thread.css?v=3`, `home-thread.js?v=3`. Measured at 390x844: tip at 60–61% of the screen at every scroll position.
+
 ## 2026-12-14 (78): "Firul Spotivity" on phones and tablets: the desktop composition (done by Claude; owner: „pe desktop arată bine, pe telefon nu prea, micșorează imaginile, fă să fie cât mai aproape de desktop”, frontend-design skill applied)
 
 - Phones (≤767px): the hero logo no longer sits in the top-right corner (the 150px empty band above the title is gone). As on desktop, it stands out behind the right edge of the gallery card: card and dots at 72% of the column, logo `min(200px, 52vw)` centred on the card's right edge (pure CSS, `css/home-thread.css`).

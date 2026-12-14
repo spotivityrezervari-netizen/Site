@@ -77,19 +77,42 @@
         gradient.setAttribute('y2', String(shell.offsetHeight));
         len = line.getTotalLength();
         line.style.strokeDasharray = String(len);
+        // Phones and tablets: the lowest point reached so far, every 6px along the path, so the
+        // tip can follow the screen instead of running ahead of it (owner, 14.12: on the phone
+        // the line ran out of sight; "măcar să se vadă vârful cum coboară").
+        samples = [];
+        if (narrow) {
+            let low = -Infinity;
+            for (let at = 0; at <= len; at += 6) { low = Math.max(low, line.getPointAtLength(at).y); samples.push([at, low]); }
+            samples.push([len, Math.max(low, line.getPointAtLength(len).y)]);
+        }
         progress();
+    }
+    let samples = [];
+    // Length of path drawn when the tip has come down to y (shell coordinates).
+    function reachAt(y) {
+        let lo = 0, hi = samples.length - 1;
+        if (y >= samples[hi][1]) return len;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (samples[mid][1] >= y) hi = mid; else lo = mid + 1; }
+        return samples[lo][0];
     }
     function progress() {
         if (!on) return;
         const f = shell.getBoundingClientRect(), vh = innerHeight;
-        const t = still ? 1 : Math.min(1, Math.max(0, (vh * .72 - f.top) / (f.height - vh * .25)));
+        // Wide screens: drawn by scroll share (unchanged). Phones and tablets: the tip stays at
+        // 60% of the screen height, coming down exactly as fast as the page scrolls.
+        const t = still ? 1 : samples.length
+            ? reachAt(vh * .6 - f.top) / len
+            : Math.min(1, Math.max(0, (vh * .72 - f.top) / (f.height - vh * .25)));
         line.style.strokeDashoffset = String(len * (1 - t));
         if (len && t > 0 && t < .995) {
             const q = line.getPointAtLength(len * t);
             comet.setAttribute('transform', `translate(${q.x},${q.y})`);
             comet.setAttribute('opacity', '1');
         } else comet.setAttribute('opacity', '0');
-        for (const node of nodes) node.classList.toggle('lit', still || node.getBoundingClientRect().top < vh * .72);
+        // A ring lights when the tip reaches its height.
+        const lightAt = vh * (samples.length ? .6 : .72);
+        for (const node of nodes) node.classList.toggle('lit', still || node.getBoundingClientRect().top < lightAt);
     }
 
     // ---- the rolling balls ------------------------------------------------------------

@@ -38,6 +38,8 @@
 /* The thread: matte teal, 2.5 wide; a small #9fb7b0 point at its tip. */
 #fir-line { fill: none; stroke: url(#fir-gradient); stroke-width: 2.5; stroke-linecap: round; }
 #fir-comet circle { fill: #9fb7b0; }
+/* Phones and tablets: the tip follows the screen; a touch larger so it reads as it comes down. */
+.home-shell.fir-narrow #fir-comet circle { r: 4.2px; }
 
 /* A ring at every sport section, filled when the thread reaches it. */
 .fir-node {
