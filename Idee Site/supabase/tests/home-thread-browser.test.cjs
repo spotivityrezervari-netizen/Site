@@ -37,8 +37,18 @@ const base=process.env.SITE_BASE_URL||'http://127.0.0.1:8105/';
  try{
   for(const [width,height] of [[1528,684],[1920,1080],[1366,768],[820,1180],[390,844]]){
    const view=await open('',width,height);
-   await view.page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
-   await view.page.waitForTimeout(150);
+   // The court rows render after load and make the page taller: scroll again until the
+   // height is stable, so "the bottom" is the real bottom of the page.
+   await view.page.evaluate(async()=>{
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    let height=-1;
+    for(let i=0;i<40&&height!==document.documentElement.scrollHeight;i++){
+     height=document.documentElement.scrollHeight;
+     scrollTo(0,height);
+     await new Promise(resolve=>setTimeout(resolve,100));
+     await frame();
+    }
+   });
    const s=await state(view.page);
    assert.equal(s.on,true,`The thread runs on the full homepage at ${width}px`);
    assert.ok(s.length>height,`The thread path is drawn at ${width}px`);
