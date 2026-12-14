@@ -3,6 +3,12 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-14 (82): Line logo: the football quarter redrawn as a real ball (owner: „la mingea de fotbal perfecționează hexagoanele, în margine sunt prea lăbărțate și nu se vede foarte bine”)
+
+- The handoff generator projected the football out to 120° from the view axis (azimuthal equidistant), i.e. part of the far side: the cells near the rim were stretched sideways and left open (lines ending in the dark).
+- New: front half only (90°), radius = mean of orthographic and equidistant (`R·(sin θ + θ/(π/2))/2`). Cells narrow toward the rim like a real ball and close on the circle; the panels are a little larger, so they read at 200px. A hexagon sits in the middle of the quarter (aim −40,−50, spin 0), dark-filled pentagons on both sides.
+- Only the two paths in `<g clip-path="url(#kL)"><g clip-path="url(#kT)">` of `<symbol id="sLogoS">` changed (hero and footer logo both use it). Reproducible: `Desktop\Spotivity\Predare design Firul Spotivity\cod\generator-logo\mkfotbal-mid.js`. Other quarters, colours and the rolling balls unchanged.
+
 ## 2026-12-14 (81): Footer logo at the hero logo's size (owner: „nu e același logo sus și jos”)
 
 - Same symbol, but at a third of the size its strokes looked thinner and the football side busier. `#fir-end` now matches the hero logo: `min(370px, 25vw)` from 1440px, `min(200px, 52vw)` on phones, 220px in between; same drop shadow. `home-thread.css?v=5`.
