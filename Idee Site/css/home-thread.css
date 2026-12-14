@@ -82,7 +82,7 @@
     pointer-events: none;
     filter: drop-shadow(0 24px 48px rgba(0, 0, 0, .45));
 }
-.fir-logo .fir-stitch { fill: none; stroke: #9fb7b0; stroke-opacity: .38; stroke-width: .9; stroke-linecap: round; stroke-dasharray: 0 4.2; }
+.fir-logo .fir-stitch, .fir-end .fir-stitch { fill: none; stroke: #9fb7b0; stroke-opacity: .38; stroke-width: .9; stroke-linecap: round; stroke-dasharray: 0 4.2; }
 .pagina-publica .welcome-art { z-index: 1; }
 
 /* Wide screens: the logo stands out to the right of the gallery card, never past the screen
@@ -140,8 +140,10 @@
     .pagina-publica .home-shell.fir-on .home-sport-hero .home-courts-wrap { padding-left: 56px; }
 }
 
-/* The small logo that ends the thread, at the top of the footer. */
-.fir-end { display: block; width: 64px; height: 64px; margin: 56px auto 18px; pointer-events: none; }
+/* The logo that ends the thread, at the top of the footer: the hero logo again (stitch ring,
+   shadow), smaller (owner, 14.12: the plain small one looked worse than the one on top). */
+.fir-end { display: block; width: 120px; height: 120px; margin: 56px auto 22px; pointer-events: none; overflow: visible; filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .45)); }
+@media (max-width: 767px) { .fir-end { width: 104px; height: 104px; } }
 
 /* The rolling balls: line art in three depths, shaded; half outside the page. */
 .fir-ball { position: absolute; display: block; width: clamp(320px, 40vw, 600px); aspect-ratio: 1; will-change: transform; }

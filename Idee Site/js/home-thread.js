@@ -101,8 +101,12 @@
         const f = shell.getBoundingClientRect(), vh = innerHeight;
         // Wide screens: drawn by scroll share (unchanged). Phones and tablets: the tip stays at
         // 60% of the screen height, coming down exactly as fast as the page scrolls.
+        // Over the last 40% of a screen of scrolling the tip line moves from 60% down to the
+        // bottom of the screen, so the thread always reaches the footer logo.
+        const left = document.documentElement.scrollHeight - scrollY - vh;
+        const tipAt = vh * (.6 + .4 * Math.min(1, Math.max(0, 1 - left / (vh * .4))));
         const t = still ? 1 : samples.length
-            ? reachAt(vh * .6 - f.top) / len
+            ? (left <= 1 ? 1 : reachAt(tipAt - f.top) / len)
             : Math.min(1, Math.max(0, (vh * .72 - f.top) / (f.height - vh * .25)));
         line.style.strokeDashoffset = String(len * (1 - t));
         if (len && t > 0 && t < .995) {
@@ -208,21 +212,45 @@
             w.ball.el.style.top = `${s.y + s.h * .12}px`;
         }
     }
-    let queued = false;
-    function roll() {
-        if (queued || !on) return;
-        queued = true;
-        requestAnimationFrame(() => {
-            queued = false;
-            const vh = innerHeight;
-            for (const w of rolling) {
-                const r = w.section.getBoundingClientRect();
-                if (r.bottom < -600 || r.top > vh + 600) continue; // far from the screen: skip
-                const p = still ? 0 : (r.top + r.height / 2 - vh / 2);
-                w.ball.el.style.transform = `translateY(${(p * .1).toFixed(1)}px)`;
-                drawBall(w.ball, p * .0045 * w.spin, w.tilt);
-            }
+    // Smooth rolling (owner, 14.12: "se vede puțin sacadat"). A mouse wheel scrolls in ~100px
+    // steps; tied straight to the scroll, each ball jumped a step at a time. Now every ball
+    // eases toward its scroll target (time constant TAU, frame-rate independent), so the steps
+    // blend into one continuous roll. One requestAnimationFrame loop runs only while a ball is
+    // still moving. Each frame reads every position first and writes after (no forced layout
+    // between balls), and only balls on or near the screen are redrawn.
+    const TAU = 110; // ms
+    let looping = false, lastFrame = 0;
+    function target(w, vh) {
+        const r = w.section.getBoundingClientRect(), b = w.ball.el.getBoundingClientRect();
+        // near: the ball itself (with its offset) is on screen or within 40px of it
+        return { p: still ? 0 : r.top + r.height / 2 - vh / 2, near: b.bottom > -40 && b.top < vh + 40 };
+    }
+    function paint(w) {
+        w.ball.el.style.transform = `translate3d(0,${(w.cur * .1).toFixed(2)}px,0)`;
+        drawBall(w.ball, w.cur * .0045 * w.spin, w.tilt);
+        w.shown = w.cur;
+    }
+    function frame(now) {
+        const dt = Math.min(64, now - (lastFrame || now - 16));
+        lastFrame = now;
+        const vh = innerHeight, k = 1 - Math.exp(-dt / TAU);
+        const goals = rolling.map(w => target(w, vh)); // reads
+        let moving = false;
+        rolling.forEach((w, i) => { // writes
+            const g = goals[i];
+            if (w.cur === undefined || !g.near) w.cur = g.p; // off screen: jump, nothing to see
+            else w.cur += (g.p - w.cur) * k;
+            if (Math.abs(g.p - w.cur) < .3) w.cur = g.p;
+            else moving = true;
+            if (g.near && w.cur !== w.shown) paint(w);
         });
+        if (moving && on) requestAnimationFrame(frame);
+        else { looping = false; lastFrame = 0; }
+    }
+    function roll() {
+        if (looping || !on) return;
+        looping = true;
+        requestAnimationFrame(frame);
     }
 
     // ---- the hero logo on wide screens ---------------------------------------------------
