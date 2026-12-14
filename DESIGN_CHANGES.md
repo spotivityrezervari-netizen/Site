@@ -3,6 +3,13 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-14 (83): Line logo: the S curved like the brand icon (owner: „fă S-ul puțin mai curbat, ca în iconița din logo”)
+
+- The S was a gentle reversed curve (`M-10,-95 C74,-58 -74,58 10,95`, bulge ±17). It is now traced from the colour icon (`assets/imagini/spotivity-256.webp`): top bulge to the left (−21), wide bottom bulge to the right (+48), from (−4,−94.9) to (−12,94.2); Catmull-Rom smoothed into cubic Béziers. Replaced in all six places of `<symbol id="sLogoS">` (the kL/kR clip paths, closed by `A95,95 0 0 1|0 -4,-94.9Z`, and the four S strokes).
+- The tennis quarter became a narrow crescent, so the tennis seam was re-aimed into it (`dirAt(56,68)`, spin 0; was `dirAt(48,48)`, spin .8): nearly twice as much seam is visible, running along the rim as in the icon.
+- `js/home-thread.js?v=5`: the thread leaves the hero logo at the S's new bottom end (44% of the width) and enters the footer logo at its top end (48%, 2.5% down).
+- Reproducible: `Predare design Firul Spotivity\cod\generator-logo\mk-s-iconita.py` (S) and the tennis call noted in it.
+
 ## 2026-12-14 (82): Line logo: the football quarter redrawn as a real ball (owner: „la mingea de fotbal perfecționează hexagoanele, în margine sunt prea lăbărțate și nu se vede foarte bine”)
 
 - The handoff generator projected the football out to 120° from the view axis (azimuthal equidistant), i.e. part of the far side: the cells near the rim were stretched sideways and left open (lines ending in the dark).

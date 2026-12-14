@@ -55,7 +55,9 @@
         }
         const g = box(logo), h = box(hero), e = box(end);
         const corner = g.y + g.h < h.y + h.h * .5 && g.x > W * .5; // the logo sits in the hero's top-right corner
-        const sx = corner ? g.x + g.w / 2 : g.x + g.w * .55, sy = g.y + g.h * .975;
+        // The S of the logo ends at (-12, 94.2) and starts at (-4, -94.9) in its 200-unit box:
+        // the thread leaves from its bottom end and enters the footer logo at its top end.
+        const sx = g.x + g.w * .44, sy = g.y + g.h * .975;
         const pts = nodes.map(node => { const k = box(node); return { x: k.x + k.w / 2, y: k.y + k.h / 2 }; });
         const gap = Math.max(sy + 34, h.y + h.h - 30);
         const r = Math.min(40, Math.max(10, (gap - sy) * .5));
@@ -70,7 +72,7 @@
             d = `M${sx},${sy} C${sx},${gap} ${sx},${gap} ${sx - r},${gap} L${pts[0].x + r},${gap} C${pts[0].x},${gap} ${pts[0].x},${gap} ${pts[0].x},${pts[0].y}`;
         }
         for (let i = 1; i < pts.length; i++) d += ` L${pts[i].x},${pts[i].y}`;
-        const l = pts[pts.length - 1], ex = e.x + e.w / 2, ey = e.y - 4, my = ey - 46;
+        const l = pts[pts.length - 1], ex = e.x + e.w * .48, ey = e.y + e.h * .025, my = ey - 46;
         const turn = ex > l.x ? 40 : -40;
         d += ` L${l.x},${my - 40} C${l.x},${my} ${l.x},${my} ${l.x + turn},${my} L${ex - turn},${my} C${ex},${my} ${ex},${my} ${ex},${ey}`;
         line.setAttribute('d', d);
