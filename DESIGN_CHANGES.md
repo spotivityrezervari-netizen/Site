@@ -3,6 +3,14 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (88): Line logo redrawn as an emblem: a solid S ribbon and four real balls (owner: „nu e bine deloc, activează extensia de frontend și fă-mi perfect”)
+
+- Made with the frontend-design skill. New generator: `Predare design Firul Spotivity\cod\generator-logo\mklogo-emblem.py` (the old `mklogo-avatar.py` is kept). The traced lines are gone; everything is geometry.
+- **The S is the one bold element:** a solid ribbon in the logo ink, 18.5 wide in the middle and tapering to 2.5 at both ends (the thread's width), as the white S of the icon. Its centre line is a round top bend, a straight diagonal and a round bottom bend; the ends stay (-4,-94.9) and (-12,94.2), so `js/home-thread.js` still meets them.
+- **Each ball is a sphere** (centre, radius, rotation) in orthographic view, with its classic pattern: football = truncated icosahedron, the whole pentagon filled; basketball = two great circles and two side seams (the oval seam crossed by a horizontal one); volleyball = 18 strips (cube faces, three strips each); tennis = the tennis-ball seam. Placement as in the icon: football and volleyball left of the S, basketball and tennis right of it; the volleyball in front of the football, the tennis ball in front of the basketball, the S in front of everything.
+- One line (2.3) and one gap (2.6) everywhere: a line that passes under the S, a ball in front or the rim stops at that gap with a round cap. A ball hides only what is on its own side of the S. Pieces shorter than 9 and floating groups shorter than 16 are dropped. Self-check: worst margin 0.000.
+- Symbol 9.5 KiB (ids: `kDisc`, `kFootM`); the 85 generated pages were regenerated.
+
 ## 2026-12-15 (87): Line logo: cleaner S, football hexagons out to the rim, tennis seam off the contour (owner: „S-ul e urât, fă-l curbat dar cu linie mai dreaptă; la fotbal fă dinspre margine spre exterior hexagoanele; la tenis ai intrat tare în contur”)
 
 - The S is no longer a curve through eight traced points (it wobbled). It is three tangent-continuous pieces: a round top bend, a straight diagonal spine (from about (-12,-46) to (26,3)) and a round bottom bend. Same ends, (-4,-94.9) and (-12,94.2), so the thread in `js/home-thread.js` still meets them.
