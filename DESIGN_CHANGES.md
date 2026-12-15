@@ -3,6 +3,12 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (90): Line logo: balanced ball proportions (owner: „nu e rea ideea, dar mai ai de lucrat la proporțiile mingilor”)
+
+- Measured before: volleyball 34 % of the disc, basketball 24 %, football 16 %, tennis 11 %, 9 % empty (between the S and the balls).
+- A search over the four centres and radii (rotations kept) balanced them: football 26 %, basketball 23 %, volleyball 27 %, tennis 18 %, empty 0.1 %; football, basketball and volleyball share one size (radius 74), the tennis ball is a little smaller (65), as in the icon. Football (-33.6,-22.9), basketball (33.3,-41.1), volleyball (-19.9,77.8), tennis (43,45.3); the football turned so a whole pentagon with its five spokes faces the viewer.
+- S, colours, lines and gaps unchanged. Worst margin 0.000; symbol 18.4 KiB; the 85 generated pages were regenerated.
+
 ## 2026-12-15 (89): Line logo: thinner S, each ball in its own colour (owner: „e oribil, S-ul mai subțire și mingile nu se diferențiază deloc”)
 
 - S ribbon thinner: 9.1 wide in the middle (was 18.5), still 2.5 at both ends where the thread meets it.
