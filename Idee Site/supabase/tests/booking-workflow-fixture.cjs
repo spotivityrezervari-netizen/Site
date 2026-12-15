@@ -21,6 +21,8 @@ async function createBookingWorkflowFixture({pg, host, resolveUser, records = []
   for(const file of readdirSync(join(__dirname,'..')).filter(file=>/^0\d{2}_.*\.sql$/.test(file)&&!/^00[02]_/.test(file)).sort()){
     const version=Number(file.slice(0,3));
     if(!installed.has(version)){
+      // 060 drops hand-made production policies; recreate them first so 060 meets the production state.
+      if(version===60)await pg.exec(readFileSync(join(__dirname,'prod-legacy-storage-policies.sql'),'utf8'));
       await pg.exec(readFileSync(join(__dirname,'..',file),'utf8'));
       installed.add(version);
     }

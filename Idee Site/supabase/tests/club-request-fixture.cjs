@@ -20,7 +20,11 @@ async function createFixture({throughVersion=27}={}) {
   if(throughVersion>=29)await pg.exec("alter table auth.users add column deleted_at timestamptz,add column banned_until timestamptz,add column is_anonymous boolean not null default false");
   const migrations = readdirSync(join(__dirname,'..')).filter(name=>/^0\d{2}_.*\.sql$/.test(name)&&!/^00[02]_/.test(name)).sort();
   assert.ok(migrations.length>=11);
-  for(const name of migrations.filter(name=>Number(name.slice(0,3))<=throughVersion))await pg.exec(readFileSync(join(__dirname,'..',name),'utf8'));
+  for(const name of migrations.filter(name=>Number(name.slice(0,3))<=throughVersion)){
+    // 060 drops hand-made production policies; recreate them first so 060 meets the production state.
+    if(name.startsWith('060_'))await pg.exec(readFileSync(join(__dirname,'prod-legacy-storage-policies.sql'),'utf8'));
+    await pg.exec(readFileSync(join(__dirname,'..',name),'utf8'));
+  }
   // auth.users has a phone column (as in Supabase), so 037's restriction guard needs
   // 048's fix. Only the function is taken: the version row would mark replays superseded.
   if(throughVersion>=37){await pg.exec(readFileSync(join(__dirname,'..','048_fix_booking_restriction_phone.sql'),'utf8'));await pg.exec('delete from spotivity_private.migrations where version=48');}
