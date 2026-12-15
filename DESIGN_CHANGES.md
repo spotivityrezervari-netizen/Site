@@ -3,6 +3,13 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (91): Line logo: balls with volume, a white football, clearer basketball and tennis seams (owner: „mai încearcă”)
+
+- Each ball gets a soft radial shade (`kShadeF/B/V/T`): clear in its lit top-left part, up to 42 % darker toward its far edge, so it reads as a sphere and stands apart from its neighbour.
+- Football like a real ball: light panels (ink at .30) with dark pentagons (`#071c19`, .88) instead of a dark ball with light patches.
+- Basketball turned (`rot(15, 45, -30)`) so its two great-circle seams cross in view; tennis turned (`rot(0, -60, 135)`) so its seam runs through the middle of the visible part, along the S, as in the icon.
+- Placement, sizes, S, lines and gaps unchanged. Worst margin 0.000; symbol 19.9 KiB; the 85 generated pages were regenerated.
+
 ## 2026-12-15 (90): Line logo: balanced ball proportions (owner: „nu e rea ideea, dar mai ai de lucrat la proporțiile mingilor”)
 
 - Measured before: volleyball 34 % of the disc, basketball 24 %, football 16 %, tennis 11 %, 9 % empty (between the S and the balls).
