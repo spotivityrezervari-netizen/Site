@@ -3,6 +3,11 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (95): Line logo: football pentagons with clean corners (owner: „mai fă la minge”)
+
+- The pentagons showed stepped corners: a seam (2.3 wide, same dark colour) ran along only some of their edges, so those edges looked half a line wider than the others. Each pentagon now has an outline in its own colour, as wide as a seam (`stroke-width` LINE, round joins), so every edge is the same and the corners are clean.
+- Nothing else changed. Worst margin 0.000; symbol 21.8 KiB; the 85 generated pages were regenerated.
+
 ## 2026-12-15 (94): Line logo: tennis seam inside the ball, no stray outline tick, lighter volleyball shade (owner: „mai încearcă”)
 
 - Tennis rotation rot(0,-60,135) → rot(20,-30,150): the curved seam now runs through the ball, the classic tennis look, instead of one arc along its edge.
