@@ -3,6 +3,13 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (92): Line logo: clean ball colours, seams in each ball's own colour, a soft sheen (owner: „încearcă să faci mai frumos”)
+
+- Balls nearly opaque, in clean colours as in the colour icon: football ivory `#eef2ec` with deep teal pentagons `#123430`; basketball orange `#dc7a32`; tennis lime `#c6da4c`; volleyball strips blue `#2e6cbf`, gold `#e8be55`, ivory. All in one `PAL` table in `mklogo-emblem.py`.
+- Seams drawn with their ball, under its shade: dark on football (`#123430`) and basketball (`#3a1c0b`), blue-grey on volleyball (`#1f3d66`), light on tennis (`#f6faeb`). Outlines between balls and the rim stay in the logo ink.
+- Shade lighter (to .38) plus a small white sheen at each ball's top left (`kGloss*`, .16).
+- Placement, sizes, S, line width and gaps unchanged. Worst margin 0.000; symbol 21.3 KiB; the 85 generated pages were regenerated.
+
 ## 2026-12-15 (91): Line logo: balls with volume, a white football, clearer basketball and tennis seams (owner: „mai încearcă”)
 
 - Each ball gets a soft radial shade (`kShadeF/B/V/T`): clear in its lit top-left part, up to 42 % darker toward its far edge, so it reads as a sphere and stands apart from its neighbour.
