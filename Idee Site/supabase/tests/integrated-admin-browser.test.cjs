@@ -337,7 +337,9 @@ async function fits(page,selector,label){
     await previewSite(previewOwner);
     await fits(previewOwner,'#admin-site-preview','site-preview');
     const accessChecksBeforeTick=previewAccessCalls;
-    await previewOwner.clock.runFor(31000);await previewOwner.waitForLoadState('networkidle');
+    // Wait for the refresh request itself: networkidle can settle before the timer's request starts (flaky before 15.12.2026).
+    const accessRefresh=previewOwner.waitForRequest(request=>{const url=new URL(request.url());return url.hostname===host&&url.pathname==='/rest/v1/rpc/get_admin_access';},{timeout:10000});
+    await previewOwner.clock.runFor(31000);await accessRefresh;await previewOwner.waitForLoadState('networkidle');
     assert.ok(previewAccessCalls>accessChecksBeforeTick,'The preview page actual periodic access refresh must run');
     await previewOwner.evaluate(()=>window.dispatchEvent(new Event('focus')));await previewOwner.evaluate(()=>window.refreshSpotivityAdminAccess({force:true}));
     assert.equal(await previewOwner.locator('#base-admin-workspace').isVisible(),false);assert.equal(await previewOwner.locator('#admin-site-preview').isVisible(),true);
