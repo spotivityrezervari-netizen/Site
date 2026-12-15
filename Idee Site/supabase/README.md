@@ -2,7 +2,7 @@
 
 Actualizare 8 noiembrie: migrarea 032 este aplicată; chatul administrativ și notificările sale sunt numai pentru administratorii alocați, fără fallback către superadmin. Vezi [CHAT_ADMINISTRATORI.md](CHAT_ADMINISTRATORI.md).
 
-## 059 — lista de așteptare pentru orele rezervate (NEAPLICATĂ, scrisă 15.12.2026)
+## 059 — lista de așteptare pentru orele rezervate (APLICATĂ pe 15.12.2026, verificată; worker v16)
 
 [059_booking_waitlist.sql](059_booking_waitlist.sql): pe o oră ocupată, clientul cu cont apasă „Anunță-mă”. Dacă rezervarea se anulează, primește email și poate rezerva el. Ora nu se ține pentru nimeni.
 - Tabele private noi, trei RPC-uri pentru `authenticated`, triggere pe `rezervari`, emailul nou `booking_waitlist`, `claim_booking_notifications` = cel din 054 plus noul tip.

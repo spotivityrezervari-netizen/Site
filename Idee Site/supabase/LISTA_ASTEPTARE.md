@@ -1,6 +1,6 @@
 # Lista de așteptare pentru orele rezervate (migrarea 059)
 
-Scrisă pe 15.12.2026. **Neaplicată încă.** Pe site, funcția apare singură abia după ce 059 e aplicată. Până atunci orele ocupate arată ca înainte.
+Scrisă și **aplicată pe 15.12.2026**: filtrul Make, migrarea 059 și workerul `booking-notifications` v16 sunt active. Pe spotivity.ro butoanele apar după următoarea publicare a site-ului.
 
 ## Ce vede clientul
 - În formularul de rezervare, o oră ocupată de altcineva are butonul **„🔔 Anunță-mă”**. Apăsat, te pune pe lista de așteptare a acelei ore. Apăsat încă o dată („✓ Ești pe listă”), te scoate de pe ea.
