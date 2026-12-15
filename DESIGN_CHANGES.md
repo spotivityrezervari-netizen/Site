@@ -3,6 +3,13 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (94): Line logo: tennis seam inside the ball, no stray outline tick, lighter volleyball shade (owner: „mai încearcă”)
+
+- Tennis rotation rot(0,-60,135) → rot(20,-30,150): the curved seam now runs through the ball, the classic tennis look, instead of one arc along its edge.
+- Football centre (-43,-24) r 65 → (-46,-21) r 66: its outline no longer peeks out as a short white tick between the volleyball and the rim at the left.
+- Shade opacity per ball (`PAL['shade_op']`): volleyball .34 (was .52), so the gold strip stays gold; football and basketball .52, tennis .5.
+- Worst margin 0.000; symbol 21.7 KiB; the 85 generated pages were regenerated.
+
 ## 2026-12-15 (93): Line logo: smaller football, shade in each ball's own deep colour (owner: „fă puțin mai mică mingea de fotbal”)
 
 - Football radius 74.3 → 65, centre (-33.6,-22.9) → (-43,-24), rotation rot(10,0,0) → rot(24,-20,8): a white hexagon faces the viewer with smaller pentagons around it, the classic football look, instead of one large central pentagon.
