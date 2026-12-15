@@ -3,6 +3,15 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (84): Line logo rebuilt from one sphere: every line exact, nothing touches (owner: „fiecare minge să aibă liniile trase perfect, să nu se suprapună nimic… totul matematic și vizual perfect, atât logo-ul de sus cât și cel de jos”)
+
+- `<symbol id="sLogoS">` (hero and footer logo, both `<use>` it) is now generated whole by `Predare design Firul Spotivity\cod\generator-logo\mklogo-perfect.js`. The S path and the equator are unchanged, so the thread anchors in `js/home-thread.js` still hold.
+- One projection for all four balls: a point at angle θ from the viewer lands at radius `95·(sin θ + θ/(π/2))/2`, front half only, so panels narrow toward the rim like a real ball (it was used for the football only; basketball, volleyball and tennis kept the old 120° equidistant view, which stretched them at the rim).
+- No clip paths any more. Each line is cut on the sphere where it comes within a fixed clearance of the S outline (12 wide), the equator (1.5) or the rim (2.8), the crossing found by bisection to 30 steps, so every line ends with a round cap at the same distance from them: 3.4 units from the visible S, 2.4 from the equator and the rim. Lines are also split at seam corners, and any piece shorter than 10 units is dropped: no stubs, no slivers at the S or the equator. The generator checks every drawn point and fails if one breaks its clearance (worst margin printed: 0.000).
+- One stroke for all ball lines (2.3; before 1.8 to 2.7 by ball). The highlight arc over the football was removed: it crossed the seams.
+- Football: a whole pentagon in the middle of the quarter (filled only when it fits whole). Basketball: the two centre seams cross in the middle of its quarter. Volleyball: 18 panels (a cube on the sphere, three strips per face, alternating), seen from a cube corner so three strip directions meet. Each seam is drawn once, and T-joins sit exactly on the line they meet. Tennis: the classic seam (`a=.7, b=.3`), aim kept from (83).
+- Symbol 4.6 KiB (was 27.5). The 85 generated pages were regenerated (`scripts/generate-seo-pages.mjs`).
+
 ## 2026-12-14 (83): Line logo: the S curved like the brand icon (owner: „fă S-ul puțin mai curbat, ca în iconița din logo”)
 
 - The S was a gentle reversed curve (`M-10,-95 C74,-58 -74,58 10,95`, bulge ±17). It is now traced from the colour icon (`assets/imagini/spotivity-256.webp`): top bulge to the left (−21), wide bottom bulge to the right (+48), from (−4,−94.9) to (−12,94.2); Catmull-Rom smoothed into cubic Béziers. Replaced in all six places of `<symbol id="sLogoS">` (the kL/kR clip paths, closed by `A95,95 0 0 1|0 -4,-94.9Z`, and the four S strokes).
