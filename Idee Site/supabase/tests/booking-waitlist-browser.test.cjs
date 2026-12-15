@@ -69,7 +69,7 @@ const page$ = async (browser, {supported = true} = {}) => {
   await page.waitForFunction(() => !document.getElementById('btn-lista-asteptare').hidden);
   // Only booked, future hours become toggles; past and free hours are untouched.
   assert.deepEqual(await page.$$eval('#container-ore .btn-ora', nodes => nodes.map(node => [node.textContent, node.disabled])),
-   [['17:00', false], ['18:00 (Ocupat)🔔 Anunță-mă', false], ['19:00 (Ocupat)🔔 Anunță-mă', false], ['12:00 (Trecut)', true]]);
+   [['17:00', false], ['18:00OcupatAnunță\u2011mă', false], ['19:00OcupatAnunță\u2011mă', false], ['12:00 (Trecut)', true]]);
   assert.equal(await page.$eval('.waitlist-slot', node => node.getAttribute('aria-pressed')), 'false');
 
   // A visitor is asked to sign in; nothing is written.
@@ -84,7 +84,8 @@ const page$ = async (browser, {supported = true} = {}) => {
   await page.click('.waitlist-slot');
   await page.waitForFunction(() => document.querySelector('.waitlist-slot').getAttribute('aria-pressed') === 'true');
   assert.deepEqual(await page.evaluate(() => window.calls.find(call => call.name === 'join_booking_waitlist').args), {p_court_id: '7', p_day: '2030-01-05', p_hour: '18:00'});
-  assert.match(await page.textContent('.waitlist-slot'), /Ești pe listă/);
+  assert.match(await page.textContent('.waitlist-slot'), /Pe listă/);
+  assert.equal(await page.getAttribute('.waitlist-slot', 'aria-pressed'), 'true');
   assert.match(await page.textContent('#nota'), /Ești pe lista de așteptare pentru 18:00–19:00\. .*primești email.*2 persoane așteaptă\./);
   await page.click('.waitlist-slot');
   await page.waitForFunction(() => document.querySelector('.waitlist-slot').getAttribute('aria-pressed') === 'false');

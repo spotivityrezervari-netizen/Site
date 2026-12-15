@@ -83,10 +83,19 @@
 
         // ------------------------------------------------ booked hours in the booking form
         function label(node, hour, entry) {
-            node.replaceChildren(document.createTextNode(`${hour} (${window.dict?.[window.lang]?.ocupat || 'Ocupat'})`),
-                el('span', 'waitlist-slot-label', entry ? '✓ Ești pe listă' : '🔔 Anunță-mă',
-                    'display:block;font-size:.78em;font-weight:700;margin-top:3px;color:' + (entry ? '#4ade80' : '#fbbf24') + ';'));
+            // Still reads as booked (red edge, "Ocupat"), but not struck through: the gold tag is the action.
+            // Inline styles: this component lives in js/** (css/** belongs to the design AI).
+            const taken = window.dict?.[window.lang]?.ocupat || 'Ocupat';
+            const tone = entry ? '74,222,128' : '237,202,130';
+            node.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding-left:2px;padding-right:2px;text-decoration:none;cursor:pointer;'
+                + `color:#fca5a5;background:rgba(${entry ? '74,222,128,0.08' : '239,68,68,0.12'});border-color:${entry ? 'rgba(74,222,128,0.7)' : 'rgba(239,68,68,0.6)'};`;
+            const cta = el('span', 'waitlist-cta', entry ? 'Pe listă' : 'Anunță\u2011mă',
+                `display:inline-block;max-width:100%;margin-top:2px;padding:2px 3px;border-radius:6px;font-size:10px;font-weight:700;letter-spacing:-0.2px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:clip;color:rgb(${tone});background:rgba(${tone},0.12);border:1px solid rgba(${tone},0.5);`);
+            node.replaceChildren(el('span', 'waitlist-hour', hour, 'font-weight:700;color:#fecaca;line-height:1.1;'),
+                el('span', 'waitlist-state', taken, 'font-size:11px;line-height:1.1;opacity:.8;'), cta);
             node.setAttribute('aria-pressed', entry ? 'true' : 'false');
+            node.setAttribute('aria-label', `${hour}, ${taken.toLowerCase()}. ` + (entry ? 'Ești pe lista de așteptare. Apasă ca să ieși de pe listă.'
+                : 'Apasă ca să primești email dacă ora se eliberează.'));
             node.title = entry ? 'Ești pe lista de așteptare. Apasă ca să ieși de pe listă.'
                 : 'Ora este rezervată. Apasă ca să primești email dacă se eliberează.';
         }
@@ -101,13 +110,12 @@
                 const hour = node.textContent.slice(0, 5);
                 if (!hours.includes(hour) || node.dataset.waitlist) continue;
                 node.dataset.waitlist = 'on'; node.disabled = false; node.classList.add('waitlist-slot');
-                node.style.cursor = 'pointer';
                 const find = () => (cache || []).find(e => e.court_id === String(courtId) && e.day === day && e.hour === hour);
                 label(node, hour, entries.find(e => e.court_id === String(courtId) && e.day === day && e.hour === hour));
                 node.addEventListener('click', async () => {
                     if (!state.user) { note('Intră în cont ca să primești email când se eliberează ora.'); askLogin(); return; }
                     if (node.getAttribute('aria-busy') === 'true') return;
-                    node.setAttribute('aria-busy', 'true');
+                    node.setAttribute('aria-busy', 'true'); node.style.opacity = '.65';
                     try {
                         await mine();
                         const entry = find();
@@ -120,11 +128,11 @@
                             const added = await rpc('join_booking_waitlist', { p_court_id: String(courtId), p_day: day, p_hour: hour });
                             invalidate(); await mine(true); if (!isCurrent()) return;
                             label(node, hour, added);
-                            note(`Ești pe lista de așteptare pentru ${span(hour)}. Dacă rezervarea se anulează, primești email și o poți rezerva tu, primul care rezervă o primește. ${added.waiting > 1 ? people(added.waiting) + '.' : ''}`.trim());
+                            note(`Ești pe lista de așteptare pentru ${span(hour)}. Dacă rezervarea se anulează, primești email. Ora o primește primul care o rezervă. ${added.waiting > 1 ? people(added.waiting) + '.' : ''}`.trim());
                         }
                     } catch (error) {
                         if (isCurrent()) note(errorText(error));
-                    } finally { node.removeAttribute('aria-busy'); }
+                    } finally { node.removeAttribute('aria-busy'); node.style.opacity = ''; }
                 });
             }
         }

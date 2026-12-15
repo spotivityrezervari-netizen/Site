@@ -409,14 +409,17 @@ test('waiting list email (059): free hours, date, price, the booking link and wh
     city: 'Cluj-Napoca', mapsURL: 'https://maps.app.goo.gl/abcDEF123', dayISO: '2026-12-20', hours: ['19:00', '18:00'], pricePerHour: 120.5 };
   const render = (value, siteURL) => renderTransactionalMail({ kind: 'booking_waitlist', recipient: { email: 'ana@example.test', name: 'Ana' }, waitlist: value, ...(siteURL ? { siteURL } : {}) });
   const mail = render(waitlist);
-  assert.match(mail.subject, /^S-au eliberat orele 18:00–19:00, 19:00–20:00 la Terenul <b>2<\/b> · Spotivity$/);
-  for (const value of ['Orele libere: 18:00–19:00, 19:00–20:00', '20 decembrie 2026', 'Baza Sportului', 'Cluj-Napoca', 'Tenis', '120,5 lei / oră',
-    'primul care o rezervă', 'Lista de așteptare', 'https://spotivity.ro/#spotivity-action=waitlist&entry=22222222-3333-4444-8555-666666666666'])
+  assert.match(mail.subject, /^S-au eliberat orele 18:00–20:00 la Terenul <b>2<\/b> · Spotivity$/);
+  assert.ok(mail.text.includes('S-au eliberat orele pe care le așteptai'));
+  for (const value of ['Orele libere: 18:00–20:00', 'primul care le rezervă', '20 decembrie 2026', 'Baza Sportului', 'Cluj-Napoca', 'Tenis', '120,5 lei / oră',
+    'Lista de așteptare', 'https://spotivity.ro/#spotivity-action=waitlist&entry=22222222-3333-4444-8555-666666666666'])
     assert.ok(mail.text.includes(value), `missing ${value}`);
   assert.ok(mail.html.includes('Terenul &lt;b&gt;2&lt;/b&gt;')); assert.ok(!mail.html.includes('<b>2</b>'));
   assert.ok(mail.html.includes('Rezervă acum')); assert.ok(mail.html.includes('https://maps.app.goo.gl/abcDEF123'));
   const one = render({ ...waitlist, hours: ['18:00'], mapsURL: 'javascript:alert(1)' });
-  assert.match(one.subject, /^S-a eliberat ora 18:00–19:00 la/); assert.ok(one.text.includes('Ora liberă: 18:00–19:00'));
+  assert.match(one.subject, /^S-a eliberat ora 18:00–19:00 la/); assert.ok(one.text.includes('Ora liberă: 18:00–19:00')); assert.ok(one.text.includes('primul care o rezervă'));
+  // consecutive hours merge, separate ones stay apart
+  assert.match(render({ ...waitlist, hours: ['21:00', '17:00', '18:00'] }).subject, /orele 17:00–19:00, 21:00–22:00 la/);
   assert.ok(!one.html.includes('javascript:'));
   const legacy = render(waitlist, 'https://spotivityrezervari-netizen.github.io/Site/Idee%20Site/');
   assert.ok(legacy.text.includes('https://spotivityrezervari-netizen.github.io/Site/Idee%20Site/#spotivity-action=waitlist&entry='));

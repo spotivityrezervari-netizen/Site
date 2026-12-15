@@ -328,6 +328,13 @@
                                         oraSelectata = oraSelectata.filter(o => o !== oraOcupata);
                                         actualizeazaButonFinal();
                                     }
+                                    // A newly booked hour can be waited for at once (waiting list, 059).
+                                    const day = dataSelectataStr, court = terenCurent;
+                                    void window.SpotivityWaitlist?.decorate({
+                                        container: document.getElementById('container-ore'), courtId: terenCurentId, day, hours: [oraOcupata],
+                                        note: text => { bookingNote().textContent = text; },
+                                        isCurrent: () => day === dataSelectataStr && court === terenCurent && document.getElementById('modal-rezervare')?.style.display === 'flex'
+                                    });
                                 }
                             });
                         }

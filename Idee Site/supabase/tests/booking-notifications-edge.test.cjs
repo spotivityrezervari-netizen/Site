@@ -341,7 +341,7 @@ test('waiting list emails (059) go through the booking scenario with only the fr
   assert.equal((await (await handler(request())).json()).submitted,1);
   const send=calls.find(call=>call.url===BOOKING_HOOK);
   assert.equal(send.body.kind,'booking_waitlist');assert.equal(send.body.booking_id,null);
-  assert.match(send.body.subject,/S-au eliberat orele 18:00–19:00, 19:00–20:00 la Terenul <2>/);
+  assert.match(send.body.subject,/S-au eliberat orele 18:00–20:00 la Terenul <2>/);
   assert.ok(send.body.html.includes('Terenul &lt;2&gt;'));assert.ok(send.body.text.includes('120 lei / oră'));
   assert.ok(send.body.text.includes('spotivity-action=waitlist&entry=22222222-3333-4444-8555-666666666666'));
   assert.equal(send.body.record.entryId,waitlist.entryId);

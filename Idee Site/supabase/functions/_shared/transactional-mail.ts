@@ -243,8 +243,14 @@ function waitlistMail(waitlist: WaitlistMailDetails, siteURL: string) {
     || waitlist.hours.some(hour => typeof hour !== 'string' || !/^(?:[01]\d|2[0-3]):00$/.test(hour)) || new Set(waitlist.hours).size !== waitlist.hours.length
     || !Number.isFinite(waitlist.pricePerHour) || waitlist.pricePerHour < 0 || !line(waitlist.courtName)) throw new TypeError('Invalid waiting list details');
   const court = line(waitlist.courtName), place = line(waitlist.baseName) || court;
-  const spans = [...waitlist.hours].sort().map(hour => `${hour}–${String((Number(hour.slice(0, 2)) + 1) % 24).padStart(2, '0')}:00`);
-  const one = spans.length === 1;
+  // Consecutive hours read as one interval: 18:00, 19:00 -> 18:00–20:00.
+  const starts = [...waitlist.hours].map(hour => Number(hour.slice(0, 2))).sort((a, b) => a - b);
+  const spans: string[] = [];
+  for (let i = 0; i < starts.length;) {
+    let j = i; while (j + 1 < starts.length && starts[j + 1] === starts[j] + 1) j++;
+    spans.push(`${String(starts[i]).padStart(2, '0')}:00–${String((starts[j] + 1) % 24).padStart(2, '0')}:00`); i = j + 1;
+  }
+  const one = starts.length === 1;
   const mapsURL = mapsLink(waitlist.mapsURL);
   const money = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 2 }).format(waitlist.pricePerHour) + ' lei / oră';
   const rows: Row[] = [
@@ -256,11 +262,12 @@ function waitlistMail(waitlist: WaitlistMailDetails, siteURL: string) {
     { label: 'Preț', value: `${money} (se plătește la teren)` },
   ];
   const actions: Action[] = [{ label: 'Rezervă acum', href: waitlistAction(siteURL, waitlist.entryId) }];
-  const notes = ['Ora nu este păstrată pentru tine: o primește primul care o rezervă, de pe lista de așteptare sau de pe site.'];
+  const notes = [one ? 'Ora nu este păstrată pentru tine: o primește primul care o rezervă, de pe lista de așteptare sau de pe site.'
+    : 'Orele nu sunt păstrate pentru tine: le primește primul care le rezervă, de pe lista de așteptare sau de pe site.'];
   const subject = `${one ? 'S-a eliberat ora' : 'S-au eliberat orele'} ${spans.join(', ')} la ${court} · ${BRAND}`;
-  const title = one ? 'Ora pe care o așteptai s-a eliberat' : 'Orele pe care le așteptai s-au eliberat';
+  const title = one ? 'S-a eliberat ora pe care o așteptai' : 'S-au eliberat orele pe care le așteptai';
   const introduction = `O rezervare la ${place} a fost anulată, iar ${one ? 'ora pentru care erai pe lista de așteptare este din nou liberă' : 'orele pentru care erai pe lista de așteptare sunt din nou libere'}. Dacă încă vrei să joci, rezervă acum.`;
-  const after = 'Ai primit acest email pentru că te-ai înscris pe lista de așteptare. Poți ieși oricând de pe listă din contul tău, la „Lista de așteptare”.';
+  const after = 'Nu mai vrei să aștepți? Ieși de pe listă din contul tău, la „Lista de așteptare”.';
   const content = section('Detalii') + rowsHTML(rows) + notes.map(note).join('') + actionsHTML(actions) + paragraph(after);
   return { subject, title, introduction, content, after, rows, actions, notes };
 }
