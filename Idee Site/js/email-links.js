@@ -41,7 +41,7 @@
     window.saveSpotivityEmailIntent = startedAt => {
         try {
             if (validRequest(request) && Number.isFinite(Number(startedAt))) sessionStorage.setItem(oauthIntentKey,
-                JSON.stringify({ action: request.action, booking: request.booking, message: request.message, entry: request.entry, startedAt: Number(startedAt) }));
+                JSON.stringify({ action: request.action, booking: request.booking, message: request.message, ...(request.entry ? { entry: request.entry } : {}), startedAt: Number(startedAt) }));
             else sessionStorage.removeItem(oauthIntentKey);
         } catch { /* OAuth can continue even when tab storage is unavailable. */ }
     };
