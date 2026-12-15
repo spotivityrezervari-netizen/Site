@@ -3,6 +3,13 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (93): Line logo: smaller football, shade in each ball's own deep colour (owner: „fă puțin mai mică mingea de fotbal”)
+
+- Football radius 74.3 → 65, centre (-33.6,-22.9) → (-43,-24), rotation rot(10,0,0) → rot(24,-20,8): a white hexagon faces the viewer with smaller pentagons around it, the classic football look, instead of one large central pentagon.
+- Volleyball unchanged (-20,77, r 74.3); it covers the space the football left. Shares of the disc: F 24.7%, V 27.1%, B 22.6%, T 18.3%, gaps 0.9%.
+- Ball shade no longer black: each ball darkens towards its own deep colour (`PAL['shade_ink']`), so the volleyball's gold strip no longer turns olive. Opacity .52 at the far edge.
+- Worst margin 0.000; symbol 21.6 KiB; the 85 generated pages were regenerated.
+
 ## 2026-12-15 (92): Line logo: clean ball colours, seams in each ball's own colour, a soft sheen (owner: „încearcă să faci mai frumos”)
 
 - Balls nearly opaque, in clean colours as in the colour icon: football ivory `#eef2ec` with deep teal pentagons `#123430`; basketball orange `#dc7a32`; tennis lime `#c6da4c`; volleyball strips blue `#2e6cbf`, gold `#e8be55`, ivory. All in one `PAL` table in `mklogo-emblem.py`.
