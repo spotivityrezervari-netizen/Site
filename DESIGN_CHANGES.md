@@ -3,6 +3,12 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (89): Line logo: thinner S, each ball in its own colour (owner: „e oribil, S-ul mai subțire și mingile nu se diferențiază deloc”)
+
+- S ribbon thinner: 9.1 wide in the middle (was 18.5), still 2.5 at both ends where the thread meets it.
+- Each ball is tinted as in the colour icon, muted for the dark disc: basketball orange `#d9772f` (.72), tennis lime `#c3d94a` (.62), volleyball strips blue `#2f6fb8` / yellow `#e2b93b` (.82) / white (.5), football dark with light pentagons. Each colour is masked to its ball (`kMF`, `kMB`, `kMV`, `kMT`): its own disc, its side of the S, behind nothing in front of it, a dark gap along the S, inside the rim (`kRim`). Patches that turn away end exactly on the ball's outline.
+- Basketball slightly larger (radius 55) so it reaches the S. The S outline and the two side polygons are defined once (`kS`, `kSideL`, `kSideR`) and reused. Symbol 19.3 KiB; worst margin 0.000; the 85 generated pages were regenerated.
+
 ## 2026-12-15 (88): Line logo redrawn as an emblem: a solid S ribbon and four real balls (owner: „nu e bine deloc, activează extensia de frontend și fă-mi perfect”)
 
 - Made with the frontend-design skill. New generator: `Predare design Firul Spotivity\cod\generator-logo\mklogo-emblem.py` (the old `mklogo-avatar.py` is kept). The traced lines are gone; everything is geometry.
