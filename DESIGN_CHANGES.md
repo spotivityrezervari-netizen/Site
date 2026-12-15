@@ -3,6 +3,13 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-15 (87): Line logo: cleaner S, football hexagons out to the rim, tennis seam off the contour (owner: „S-ul e urât, fă-l curbat dar cu linie mai dreaptă; la fotbal fă dinspre margine spre exterior hexagoanele; la tenis ai intrat tare în contur”)
+
+- The S is no longer a curve through eight traced points (it wobbled). It is three tangent-continuous pieces: a round top bend, a straight diagonal spine (from about (-12,-46) to (26,3)) and a round bottom bend. Same ends, (-4,-94.9) and (-12,94.2), so the thread in `js/home-thread.js` still meets them.
+- Football: azimuthal equidistant view (distance on the ball = distance on the logo, out to 2.3 rad) instead of the front half only, so the panels keep their size and whole hexagons run from the middle pentagon out past the rim. The fitted rotation is kept; the ball is drawn smaller (radius 52, was 71.4) and 12 units to the left, so the middle pentagon sits whole beside the S. Pentagons whose centre is in the football area are faintly filled (clipped to the area).
+- Tennis: the seam was redrawn well inside the ball (13 units from the rim at its deepest, was about 5), so it no longer reads as part of the contour.
+- Same clearance rules, worst margin 0.000. Symbol 7.1 KiB; the 85 generated pages were regenerated.
+
 ## 2026-12-15 (86): Football in the line logo redrawn as a real ball (owner: „la mingea de fotbal nu a ieșit destul de bine”)
 
 - The football's hand-read straight edges from (85) are replaced by a true truncated icosahedron. `Predare design Firul Spotivity\cod\generator-logo\fit-fotbal.js` fits its centre, size and rotation to the dark patches of the icon (Nelder-Mead, 400 random starts, rms 5.5 logo units) while the ball still covers the whole football area; `mklogo-avatar.py` reads the fit from `fotbal-fit.json` and projects every pentagon edge and hexagon seam with the same sphere projection as before (front half only, so panels narrow toward the rim).
