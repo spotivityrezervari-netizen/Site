@@ -10,6 +10,8 @@
         let selectFilteredHourOnLoad = false;
         let terenCurent = '', terenCurentId = '', pretTerenCurent = 0, pretMingeCurent = 15;
         let mingeBifata = false, oraSelectata = [], dataSelectataStr = '';
+        // A waiting-list email opens one court on one day with the freed hours selected once.
+        let preselect = null;
         const quoteTotal = () => Math.round((pretTerenCurent * oraSelectata.length + (mingeBifata ? pretMingeCurent : 0)) * 100) / 100;
         function applyCourtSettings(court) {
             terenCurent = court.nume; terenCurentId = String(court.id);
@@ -27,8 +29,9 @@
         }
         // Prețurile afișate în formular au mereu moneda lângă sumă.
         const moneda = () => ({ hu: 'lej', en: 'RON' })[window.lang] || 'Lei';
-        function incarcaInterfataRezervare(terenDinDB) {
+        function incarcaInterfataRezervare(terenDinDB, options = {}) {
             bookingContextGeneration++;
+            preselect = /^\d{4}-\d{2}-\d{2}$/.test(options.day || '') ? { day: options.day, hours: Array.isArray(options.hours) ? options.hours : [] } : null;
             mingeBifata = false;
             applyCourtSettings(terenDinDB);
 
@@ -53,8 +56,9 @@
             // Extragem data din filtru pentru a o selecta automat
             let indexDeSelectat = 0;
             const filtruDataInput = document.getElementById('filtru-data');
-            if (filtruDataInput && filtruDataInput.value) {
-                const dataC = new Date(`${filtruDataInput.value}T12:00:00Z`);
+            const ziCautata = preselect?.day || filtruDataInput?.value;
+            if (ziCautata) {
+                const dataC = new Date(`${ziCautata}T12:00:00Z`);
                 const aziFaraOra = azi;
                 const diffDays = Math.round((dataC - aziFaraOra) / (1000 * 60 * 60 * 24));
                 if (diffDays >= 0 && diffDays < 7) {
@@ -142,6 +146,9 @@
             // refreshes must preserve an explicit removal or replacement of it.
             const selectFilteredHour = selectFilteredHourOnLoad;
             selectFilteredHourOnLoad = false;
+            const preselectHours = preselect && preselect.day === dataSelectataStr ? preselect.hours : [];
+            preselect = null;
+            const busyHours = [];
             containerOre.innerHTML = '';
             for (const oraTxt of oreTeren) {
                 const i = Number(oraTxt.split(':')[0]);
@@ -157,6 +164,7 @@
                     }
                 }
 
+                if (oreOcupateArray.includes(oraTxt) && !estePreaDinScurt) busyHours.push(oraTxt);
                 if (oreOcupateArray.includes(oraTxt) || estePreaDinScurt) {
                     btnOra.classList.add('ocupat');
                     // Orele trecute au un stil separat, mai ușor de citit decât cele ocupate.
@@ -167,7 +175,8 @@
                     btnOra.addEventListener('click', () => toggleOra(btnOra, oraTxt));
 
                     // Dacă ora curentă corespunde cu cea din filtru, o bifăm automat
-                    if (selection.includes(oraTxt) || (selectFilteredHour && suntemPeZiuaCautata && oraCautataInFiltru === oraTxt)) {
+                    const wanted = preselectHours.includes(oraTxt) && consecutiveHours([...oraSelectata, oraTxt]);
+                    if (selection.includes(oraTxt) || wanted || (selectFilteredHour && suntemPeZiuaCautata && oraCautataInFiltru === oraTxt)) {
                         btnOra.classList.add('selectat');
                         oraSelectata.push(oraTxt);
                     }
@@ -176,6 +185,13 @@
             }
 
             actualizeazaButonFinal();
+            // Booked hours: "Anunță-mă" (waiting list, migration 059). No-op until the backend exists.
+            const decoratedRequest = request;
+            void window.SpotivityWaitlist?.decorate({
+                container: containerOre, courtId: terenCurentId, day: dataSelectataStr, hours: busyHours,
+                note: text => { bookingNote().textContent = text; },
+                isCurrent: () => decoratedRequest === hoursRequest && requestDay === dataSelectataStr && document.getElementById('modal-rezervare')?.style.display === 'flex'
+            });
             if (selection.length && quoteTotal() !== previousQuote) bookingNote().textContent = 'Prețul s-a actualizat. Verifică noul total înainte de confirmare.'; // Reactualizăm butonul de rezervare ca să fie verde și gata de plată
         }
 

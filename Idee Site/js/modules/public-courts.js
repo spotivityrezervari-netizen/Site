@@ -164,7 +164,7 @@
             });
         }
         // Base details use the same booking form and recheck the selected court via RLS.
-        async function openCourtReservation(courtId, { signal } = {}) {
+        async function openCourtReservation(courtId, { signal, day, hours } = {}) {
             const id = String(courtId ?? '');
             if (!/^(?:[1-9]\d{0,18}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(id) || signal?.aborted) return false;
             const request = ++baseCourtRequest;
@@ -189,7 +189,7 @@
                 services.ui.setSportBackground(background, state.sport);
                 if (background) background.style.opacity = '1';
                 services.ui.setSportBackground(document.querySelector('#modal-terenuri .modal-continut'), state.sport, true);
-                services.bookings.openCourt(court);
+                services.bookings.openCourt(court, { day, hours });
                 // Prepare the existing back-to-courts view using the current filters.
                 void aplicaFiltruSiDeseneazaTerenuri();
                 return true;

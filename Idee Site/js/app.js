@@ -40,6 +40,8 @@
         // Open matches (054): home list, "Caută jucători" and "Meciurile mele".
         services.openMatches = modules.openMatches?.(context);
         services.openMatches?.mount();
+        services.waitlist = modules.bookingWaitlist?.(context);
+        services.waitlist?.mount();
         services.emailLinks = modules.emailLinks(context);
         services.emailLinks.mount();
         window.spotivityPublicReady = true;

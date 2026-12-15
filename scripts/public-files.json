@@ -138,6 +138,7 @@
     "js/base-media.js",
     "js/baze.js",
     "js/booking-share.js",
+    "js/booking-waitlist.js",
     "js/club-registration.js",
     "js/db.js",
     "js/email-links.js",

@@ -166,7 +166,7 @@ test('chat uses its separate scenario and carries escaped HTML with the authoriz
 test('a missing chat scenario does not claim chat jobs',async()=>{
   const {handler,calls}=await fixture({settings:{ready:true,booking_webhook_url:BOOKING_HOOK,chat_webhook_url:null},jobs:[]});
   await handler(request());const claim=calls.find(call=>call.path.endsWith('/claim_booking_notifications'));
-  assert.ok(!claim.body.p_kinds.includes('chat_owner'));assert.ok(!claim.body.p_kinds.includes('chat_client'));assert.ok(claim.body.p_kinds.includes('account_welcome'));assert.ok(claim.body.p_kinds.includes('open_match'));assert.equal(claim.body.p_kinds.length,7);
+  assert.ok(!claim.body.p_kinds.includes('chat_owner'));assert.ok(!claim.body.p_kinds.includes('chat_client'));assert.ok(claim.body.p_kinds.includes('account_welcome'));assert.ok(claim.body.p_kinds.includes('open_match'));assert.ok(claim.body.p_kinds.includes('booking_waitlist'));assert.equal(claim.body.p_kinds.length,8);
 });
 test('temporary Make errors retry the same stable notification ID and permanent errors block without leaking provider responses',async()=>{
   for(const [status,outcome,errorCode] of [[429,'retry','make_http_429'],[503,'retry','make_http_503'],[400,'blocked','make_rejected']]){
@@ -333,4 +333,23 @@ test('open match emails go through the booking scenario with the server-rendered
   assert.ok(send.body.text.includes('spotivity-action=open-matches'));
   const bad=await fixture({jobs:[job('open_match',{open_match:{...match,event:'other'},booking:undefined})]});
   assert.equal((await (await bad.handler(request())).json()).blocked,1);assert.ok(!bad.calls.some(call=>call.url===BOOKING_HOOK));
+});
+test('waiting list emails (059) go through the booking scenario with only the free hours and a link to book them',async()=>{
+  const waitlist={entryId:'22222222-3333-4444-8555-666666666666',courtId:'7',courtName:'Terenul <2>',sport:'Tenis',baseName:'Baza',city:'Cluj',mapsURL:'',
+    dayISO:'2026-12-20',hours:['18:00','19:00'],pricePerHour:'120'};
+  const {handler,calls}=await fixture({jobs:[job('booking_waitlist',{booking_id:null,waitlist,booking:undefined,chat:undefined})]});
+  assert.equal((await (await handler(request())).json()).submitted,1);
+  const send=calls.find(call=>call.url===BOOKING_HOOK);
+  assert.equal(send.body.kind,'booking_waitlist');assert.equal(send.body.booking_id,null);
+  assert.match(send.body.subject,/S-au eliberat orele 18:00–19:00, 19:00–20:00 la Terenul <2>/);
+  assert.ok(send.body.html.includes('Terenul &lt;2&gt;'));assert.ok(send.body.text.includes('120 lei / oră'));
+  assert.ok(send.body.text.includes('spotivity-action=waitlist&entry=22222222-3333-4444-8555-666666666666'));
+  assert.equal(send.body.record.entryId,waitlist.entryId);
+  assert.ok(!calls.some(call=>call.path.endsWith('/attach_cancellation_token')),'no cancellation capability for someone else’s booking');
+  for(const broken of [{waitlist:{...waitlist,entryId:'nope'}},{waitlist:{...waitlist,hours:[]}},{waitlist:{...waitlist,hours:['18:30']}},{waitlist,booking_id:BOOKING},{waitlist:undefined}]){
+    const bad=await fixture({jobs:[job('booking_waitlist',{booking_id:null,booking:undefined,chat:undefined,...broken})]});
+    assert.equal((await (await bad.handler(request())).json()).blocked,1);assert.ok(!bad.calls.some(call=>call.url===BOOKING_HOOK));
+  }
+  const smuggled=await fixture({jobs:[job('booking_created_client',{waitlist})]});
+  assert.equal((await (await smuggled.handler(request())).json()).blocked,1);
 });

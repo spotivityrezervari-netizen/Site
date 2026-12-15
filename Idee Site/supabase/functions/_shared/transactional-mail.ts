@@ -25,6 +25,11 @@ export type OpenMatchMailDetails = {
   /** chat_message (055): unread messages for this recipient and the text of the message that triggered the email. */
   unreadCount?: number; messagePreview?: string;
 };
+/** Waiting list (059): a booked hour this person waited for is free again. Server snapshot, computed when sent. */
+export type WaitlistMailDetails = {
+  entryId: string; courtId: string; courtName: string; sport: string; baseName: string; city: string; mapsURL?: string;
+  dayISO: string; hours: readonly string[]; pricePerHour: number;
+};
 type CommonInput = { recipient: MailRecipient; siteURL?: string };
 export type TransactionalMailInput = CommonInput & (
   | { kind: 'booking_created_client'; booking: BookingMailDetails; cancellationURL: string }
@@ -34,6 +39,7 @@ export type TransactionalMailInput = CommonInput & (
   | { kind: 'chat_owner' | 'chat_client'; chat: ChatMailDetails; cancellationURL?: never }
   | { kind: 'account_welcome'; firstName?: string; cancellationURL?: never }
   | { kind: 'open_match'; openMatch: OpenMatchMailDetails; cancellationURL?: never }
+  | { kind: 'booking_waitlist'; waitlist: WaitlistMailDetails; cancellationURL?: never }
 );
 export type RenderedTransactionalMail = { to: MailRecipient; subject: string; html: string; text: string };
 type Row = { label: string; value: string; href?: string };
@@ -224,6 +230,41 @@ function openMatchMail(match: OpenMatchMailDetails, siteURL: string) {
   return { subject, title, introduction, content, after, rows, actions, notes };
 }
 
+const WAITLIST_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** The link opens the booking form on that court, day and hour; the account is checked again on the site. */
+function waitlistAction(siteURL: string, entryID: string): string {
+  const url = new URL(siteURL); url.search = ''; url.hash = '';
+  url.hash = new URLSearchParams({ 'spotivity-action': 'waitlist', entry: entryID.toLowerCase() }).toString();
+  return validateTransactionalURL(url.href);
+}
+function waitlistMail(waitlist: WaitlistMailDetails, siteURL: string) {
+  if (!waitlist || typeof waitlist !== 'object' || typeof waitlist.entryId !== 'string' || !WAITLIST_UUID.test(waitlist.entryId)
+    || !Array.isArray(waitlist.hours) || waitlist.hours.length < 1 || waitlist.hours.length > 14
+    || waitlist.hours.some(hour => typeof hour !== 'string' || !/^(?:[01]\d|2[0-3]):00$/.test(hour)) || new Set(waitlist.hours).size !== waitlist.hours.length
+    || !Number.isFinite(waitlist.pricePerHour) || waitlist.pricePerHour < 0 || !line(waitlist.courtName)) throw new TypeError('Invalid waiting list details');
+  const court = line(waitlist.courtName), place = line(waitlist.baseName) || court;
+  const spans = [...waitlist.hours].sort().map(hour => `${hour}–${String((Number(hour.slice(0, 2)) + 1) % 24).padStart(2, '0')}:00`);
+  const one = spans.length === 1;
+  const mapsURL = mapsLink(waitlist.mapsURL);
+  const money = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 2 }).format(waitlist.pricePerHour) + ' lei / oră';
+  const rows: Row[] = [
+    { label: one ? 'Ora liberă' : 'Orele libere', value: spans.join(', ') },
+    { label: 'Data', value: romanianDay(waitlist.dayISO) },
+    { label: 'Locație', value: mapsURL ? 'Vezi terenul în Google Maps' : '—', href: mapsURL },
+    { label: 'Baza sportivă', value: line(waitlist.baseName) }, { label: 'Teren', value: court },
+    { label: 'Sport', value: line(waitlist.sport) }, { label: 'Oraș', value: line(waitlist.city) },
+    { label: 'Preț', value: `${money} (se plătește la teren)` },
+  ];
+  const actions: Action[] = [{ label: 'Rezervă acum', href: waitlistAction(siteURL, waitlist.entryId) }];
+  const notes = ['Ora nu este păstrată pentru tine: o primește primul care o rezervă, de pe lista de așteptare sau de pe site.'];
+  const subject = `${one ? 'S-a eliberat ora' : 'S-au eliberat orele'} ${spans.join(', ')} la ${court} · ${BRAND}`;
+  const title = one ? 'Ora pe care o așteptai s-a eliberat' : 'Orele pe care le așteptai s-au eliberat';
+  const introduction = `O rezervare la ${place} a fost anulată, iar ${one ? 'ora pentru care erai pe lista de așteptare este din nou liberă' : 'orele pentru care erai pe lista de așteptare sunt din nou libere'}. Dacă încă vrei să joci, rezervă acum.`;
+  const after = 'Ai primit acest email pentru că te-ai înscris pe lista de așteptare. Poți ieși oricând de pe listă din contul tău, la „Lista de așteptare”.';
+  const content = section('Detalii') + rowsHTML(rows) + notes.map(note).join('') + actionsHTML(actions) + paragraph(after);
+  return { subject, title, introduction, content, after, rows, actions, notes };
+}
+
 /** Complete HTML and plaintext alternatives for the separate Make transport. */
 export function renderTransactionalMail(input: TransactionalMailInput): RenderedTransactionalMail {
   if (!input || typeof input !== 'object') throw new TypeError('Invalid transactional email input');
@@ -246,6 +287,9 @@ export function renderTransactionalMail(input: TransactionalMailInput): Rendered
     footer = 'Ai primit acest email deoarece a fost creat un cont Spotivity cu această adresă. Dacă nu ai creat tu contul, contactează-ne la ' + TRANSACTIONAL_SUPPORT_EMAIL + '.';
   } else if (input.kind === 'open_match') {
     ({ subject, title, introduction, content, after, rows, actions, notes } = openMatchMail(input.openMatch, siteURL));
+  } else if (input.kind === 'booking_waitlist') {
+    ({ subject, title, introduction, content, after, rows, actions, notes } = waitlistMail(input.waitlist, siteURL));
+    footer = 'Ai primit acest email pentru că te-ai înscris pe lista de așteptare a unei ore pe Spotivity.';
   } else if (input.kind === 'chat_owner' || input.kind === 'chat_client') {
     if (!input.chat || typeof input.chat.preview !== 'string') throw new TypeError('Invalid chat details');
     const client = input.kind === 'chat_client';

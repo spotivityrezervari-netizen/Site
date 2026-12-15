@@ -4,24 +4,26 @@
     'use strict';
     const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
     const messageID = value => typeof value === 'string' && (UUID.test(value) || /^[1-9]\d{0,19}$/.test(value));
-    const supported = new Set(['reservation', 'chat', 'admin', 'account', 'open-matches']);
+    const supported = new Set(['reservation', 'chat', 'admin', 'account', 'open-matches', 'waitlist']);
     const oauthIntentKey = 'spotivity.email-link.oauth';
     let request = null;
     function validRequest(value) {
         return value && supported.has(value.action) && (!value.booking || UUID.test(value.booking))
             && (!value.message || (value.action === 'chat' && messageID(value.message) && !value.booking))
             && (value.action !== 'reservation' || UUID.test(value.booking || ''))
-            && (value.action !== 'chat' || !!(value.booking || value.message));
+            && (value.action !== 'chat' || !!(value.booking || value.message))
+            && (!value.entry || (value.action === 'waitlist' && UUID.test(value.entry) && !value.booking && !value.message))
+            && (value.action !== 'waitlist' || !!value.entry);
     }
     function readLink() {
         const url = new URL(location.href), params = new URLSearchParams(url.hash.slice(1));
         if (!params.has('spotivity-action')) return;
-        const action = params.get('spotivity-action'), booking = params.get('booking'), message = params.get('message');
-        params.delete('spotivity-action'); params.delete('booking'); params.delete('message');
+        const action = params.get('spotivity-action'), booking = params.get('booking'), message = params.get('message'), entry = params.get('entry');
+        params.delete('spotivity-action'); params.delete('booking'); params.delete('message'); params.delete('entry');
         url.hash = params.toString();
         history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-        request = validRequest({ action, booking, message })
-            ? { action, booking: booking?.toLowerCase() || null, message: message?.toLowerCase() || null }
+        request = validRequest({ action, booking, message, entry })
+            ? { action, booking: booking?.toLowerCase() || null, message: message?.toLowerCase() || null, entry: entry?.toLowerCase() || null }
             : { action: 'invalid' };
     }
     readLink();
@@ -33,13 +35,13 @@
         const startedAt = Number(sessionStorage.getItem('spotivity.google-oauth.started-at'));
         if (!request && validRequest(saved) && saved.startedAt === startedAt
             && startedAt > 0 && Date.now() >= startedAt && Date.now() - startedAt <= 15 * 60 * 1000) {
-            request = { action: saved.action, booking: saved.booking?.toLowerCase() || null, message: saved.message?.toLowerCase() || null };
+            request = { action: saved.action, booking: saved.booking?.toLowerCase() || null, message: saved.message?.toLowerCase() || null, entry: saved.entry?.toLowerCase() || null };
         }
     } catch { /* Blocked storage never prevents ordinary login. */ }
     window.saveSpotivityEmailIntent = startedAt => {
         try {
             if (validRequest(request) && Number.isFinite(Number(startedAt))) sessionStorage.setItem(oauthIntentKey,
-                JSON.stringify({ action: request.action, booking: request.booking, message: request.message, startedAt: Number(startedAt) }));
+                JSON.stringify({ action: request.action, booking: request.booking, message: request.message, entry: request.entry, startedAt: Number(startedAt) }));
             else sessionStorage.removeItem(oauthIntentKey);
         } catch { /* OAuth can continue even when tab storage is unavailable. */ }
     };
@@ -166,6 +168,13 @@
             try {
                 if (link.action === 'account') { request = null; await window.openSpotivityProfile?.(); return; }
                 if (link.action === 'open-matches') { request = null; await window.openSpotivityOpenMatches?.(); return; }
+                if (link.action === 'waitlist') {
+                    hidePublicDialogs();
+                    if (!window.SpotivityWaitlist) throw new Error('waitlist_unavailable');
+                    await window.SpotivityWaitlist.openEntry(link.entry);
+                    if (current()) request = null;
+                    return;
+                }
                 if (link.action === 'admin' && !link.booking) {
                     if (!await window.refreshSpotivityAdminAccess?.({ force: true }) || !current()) throw new Error('forbidden');
                     if (document.body.classList.contains('base-admin-owner')) await window.openSpotivityOwnerHomeAction('administration');
@@ -191,7 +200,9 @@
             } catch (error) {
                 if (!current()) return;
                 request = null; hidePublicDialogs();
-                dialog(link.message ? 'Conversație' : 'Link de rezervare').status.textContent = error.message === 'chat_unavailable'
+                dialog(link.message ? 'Conversație' : link.action === 'waitlist' ? 'Listă de așteptare' : 'Link de rezervare').status.textContent = link.action === 'waitlist'
+                    ? 'Lista de așteptare nu a putut fi deschisă. Conectează-te cu contul care a primit emailul și încearcă din nou.'
+                    : error.message === 'chat_unavailable'
                     ? 'Chatul nu este disponibil pentru această rezervare.'
                     : link.message
                         ? 'Conversația nu este disponibilă pentru acest cont. Conectează-te cu contul care a primit mesajul sau contactează baza sportivă.'
