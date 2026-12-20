@@ -163,7 +163,8 @@ test('court pages carry their own questions, the base facilities and links to th
 test('titles and descriptions stay within what search results show, dropping optional words first', () => {
   assert.equal(fitTitle('Terenuri de tenis de picior în Reghin – Rezervări online | Spotivity'), 'Terenuri de tenis de picior în Reghin | Spotivity');
   assert.equal(fitTitle('Terenuri de sport în Reghin – Rezervări online | Spotivity'), 'Terenuri de sport în Reghin – Rezervări online | Spotivity');
-  assert.ok(fitTitle('A'.repeat(30) + ' ' + 'B'.repeat(50) + ' | Spotivity').length <= 65);
+  assert.equal(fitTitle('Teren lung, Baza cu un nume foarte lung – teren de fotbal în Reghin | Spotivity', [', Baza cu un nume foarte lung']), 'Teren lung – teren de fotbal în Reghin | Spotivity');
+  assert.equal(fitTitle('N'.repeat(70) + ' – teren de fotbal în Reghin | Spotivity'), 'N'.repeat(70) + ' – teren de fotbal în Reghin', 'never cut: the city stays');
   const long = 'Baza A, bază sportivă în Reghin: 5 terenuri (terenuri de fotbal, terenuri de tenis și terenuri de tenis de picior). Vezi terenurile și rezervă online pe Spotivity.';
   assert.equal(fitDescription(long), 'Baza A, bază sportivă în Reghin: 5 terenuri. Vezi terenurile și rezervă online pe Spotivity.');
   assert.ok(fitDescription('cuvânt '.repeat(40)).length <= 160);

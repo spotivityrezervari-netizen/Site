@@ -362,12 +362,13 @@ const basePhotoUrl = value => value ? STORAGE + 'poze_baze_sportive/' + value : 
 // court or city names would push the important part out, so the optional words go first.
 const TITLE_MAX = 60, DESCRIPTION_MAX = 160;
 const cut = (value, max) => value.length <= max ? value : value.slice(0, value.lastIndexOf(' ', max - 1)).replace(/[\s,;:–-]+$/, '') + '…';
-export function fitTitle(title) {
-  for (const optional of [' – Rezervări online', ' | Online foglalás', ' – book online', ' | Spotivity']) {
+// A title is never cut: it would lose the city or the sport. Only optional words go.
+export function fitTitle(title, optional = []) {
+  for (const words of [...optional, ' – Rezervări online', ' | Online foglalás', ' – book online', ' | Spotivity']) {
     if (title.length <= TITLE_MAX) break;
-    title = title.replace(optional, '');
+    if (words) title = title.replace(words, '');
   }
-  return cut(title, TITLE_MAX + 5);
+  return title;
 }
 export function fitDescription(description) {
   if (description.length > DESCRIPTION_MAX) description = description.replace(/ \([^)]*\)/, '');
@@ -559,7 +560,7 @@ export function generateSeoFiles({ template, catalog: input, routeHistory, baseU
     if (!['home', 'blog', 'article', 'about'].includes(page.kind)) html = html.replace('</main>', `<noscript><p class="category-catalog-note">${escape(ui.noscript)}</p></noscript>\n</main>`);
     html = localize(html, language, dictionary);
     html = languageLinks(html, page);
-    title = fitTitle(title); description = fitDescription(description);
+    title = fitTitle(title, page.kind === 'court' && page.base ? [`, ${page.base.nume}`] : []); description = fitDescription(description);
     html = metadata(html, { baseUrl, title, description, route: page.route, language, alternates: page.draft ? '' : alternateLinks(baseUrl, page), robots, image, imageAlt });
     html = structuredData(html, { baseUrl, kind: page.kind, lang: language, route: page.route, title, crumbs: crumbs.map(({ name, route }) => ({ name, route })), ...data });
     const prefix = '../'.repeat(page.route.split('/').filter(Boolean).length);
