@@ -82,7 +82,7 @@ export async function refreshCatalog({ repoRoot = repositoryRoot } = {}) {
   ]);
   const snapshot = snapshotFromPublicRows(courts, bases);
   await readReviewedFile(repoRoot, 'scripts/seo-public-catalog.json'); // refuse existing symlinks
-  const handle = await open(path.join(repoRoot, 'scripts/seo-public-catalog.json'), constants.O_WRONLY | constants.O_TRUNC | constants.O_NOFOLLOW);
+  const handle = await open(path.join(repoRoot, 'scripts/seo-public-catalog.json'), constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o644);
   try { await handle.writeFile(JSON.stringify(snapshot, null, 2) + '\n'); } finally { await handle.close(); }
   return { bases: snapshot.bases.length, courts: snapshot.courts.length, sports: SPORTS.filter(({ sport }) => snapshot.courts.some(court => court.sport === sport)).length };
 }

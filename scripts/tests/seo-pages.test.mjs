@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, access } from 'node:f
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
-import { SPORTS, SEO_PATHS, PAGES_BASE_URL, PRODUCTION_BASE_URL, GENERATED_MARKER, generateSeoFiles, validateCatalog, seoPaths, reconcileRouteHistory, seoAliases, assignRoutes, homeAlternates } from '../seo-pages.mjs';
+import { SPORTS, SEO_PATHS, PAGES_BASE_URL, PRODUCTION_BASE_URL, GENERATED_MARKER, generateSeoFiles, fitTitle, fitDescription, validateCatalog, seoPaths, reconcileRouteHistory, seoAliases, assignRoutes, homeAlternates } from '../seo-pages.mjs';
 import { HOME, sportPage } from '../seo-content.mjs';
 import { ARTICLES } from '../seo-articles.mjs';
 import { redirectSeoAlias } from '../seo-alias-runtime.mjs';
@@ -143,6 +143,30 @@ test('base and court profiles show photos, facilities, gallery, description and 
   assert.deepEqual(routes.courts['1'], { ro: 'ro/reghin/baza-stefanesti/court-one/', hu: 'hu/szaszregen/baza-stefanesti/court-one/', en: 'en/reghin/baza-stefanesti/court-one/' });
   assert.deepEqual(routes.cities.reghin.sports.Fotbal, { ro: 'ro/reghin/fotbal/', hu: 'hu/szaszregen/foci/', en: 'en/reghin/football/' });
   assert.doesNotMatch(index, /Bază|Court & One|150|descriere|email/);
+});
+
+test('court pages carry their own questions, the base facilities and links to the other courts of the base', () => {
+  const two = { ...catalog, courts: [...catalog.courts, { id: 2, nume: 'Tenis Doi', sport: 'Tenis', oras: 'Reghin', pret: null, baza_sportiva_id: baseId, poza: null }] };
+  const generated = generate(two);
+  const court = generated.get('ro/reghin/baza-stefanesti/court-one/index.html'), other = generated.get('ro/reghin/baza-stefanesti/tenis-doi/index.html');
+  const questions = graphNode(court, 'FAQPage').mainEntity.map(item => item.name);
+  assert.equal(questions[0], 'Cât costă o oră la Court & One?');
+  assert.ok(questions.includes('Cum rezerv Court & One?') && questions.includes('Pot anula o rezervare?') && questions.length === 5);
+  assert.ok(court.includes('Tariful publicat este 150 lei pe oră.'), 'the visible answer repeats the published price');
+  assert.ok(!graphNode(other, 'FAQPage').mainEntity.some(item => /costă/.test(item.name)), 'no price question without a published price');
+  assert.ok(court.includes('<h2 id="court-facilities-title">Facilități la Bază Ștefănești</h2>') && court.includes('<li data-facility="vestiare">Vestiare</li>'));
+  assert.ok(court.includes('<h2 id="court-siblings-title">Alte terenuri la Bază Ștefănești</h2>') && court.includes('tenis-doi/'));
+  assert.ok(!court.includes('Court &amp; One – Fotbal</a>'), 'a court does not list itself');
+  for (const language of ['hu/szaszregen', 'en/reghin']) assert.ok(graphNode(generated.get(`${language}/baza-stefanesti/court-one/index.html`), 'FAQPage'));
+});
+
+test('titles and descriptions stay within what search results show, dropping optional words first', () => {
+  assert.equal(fitTitle('Terenuri de tenis de picior în Reghin – Rezervări online | Spotivity'), 'Terenuri de tenis de picior în Reghin | Spotivity');
+  assert.equal(fitTitle('Terenuri de sport în Reghin – Rezervări online | Spotivity'), 'Terenuri de sport în Reghin – Rezervări online | Spotivity');
+  assert.ok(fitTitle('A'.repeat(30) + ' ' + 'B'.repeat(50) + ' | Spotivity').length <= 65);
+  const long = 'Baza A, bază sportivă în Reghin: 5 terenuri (terenuri de fotbal, terenuri de tenis și terenuri de tenis de picior). Vezi terenurile și rezervă online pe Spotivity.';
+  assert.equal(fitDescription(long), 'Baza A, bază sportivă în Reghin: 5 terenuri. Vezi terenurile și rezervă online pe Spotivity.');
+  assert.ok(fitDescription('cuvânt '.repeat(40)).length <= 160);
 });
 
 test('guides are Romanian articles, the draft story stays hidden and the sitemap lists every alternate', () => {

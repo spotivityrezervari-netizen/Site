@@ -1,24 +1,36 @@
 {
-  "version": 2,
-  "refreshedAt": "2026-11-09T20:35:14.270Z",
+  "version": 3,
+  "refreshedAt": "2026-12-20T20:36:08.017Z",
   "bases": [
     {
       "id": "2f8dee16-255d-4f3c-b8cb-8d59e7093f12",
       "nume": "siefei[ep[edopkf",
       "oras": "Târgu Mureș",
-      "descriere": ""
+      "descriere": "",
+      "poza": null,
+      "poza_profil": null,
+      "facilitati": [],
+      "galerie": []
     },
     {
       "id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b",
       "nume": "Baza A",
       "oras": "Reghin",
-      "descriere": "hsjsisisjsh"
+      "descriere": "hsjsisisjsh",
+      "poza": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b/f7f0889b-ee4b-465f-8759-137e791c6060.jpg",
+      "poza_profil": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b/92cf1bac-0444-4557-8492-8ef52b488f3e.jpg",
+      "facilitati": [],
+      "galerie": []
     },
     {
       "id": "ab6d8804-bb31-418f-a455-7558b97eb142",
       "nume": "Baza B",
       "oras": "Târgu Mureș",
-      "descriere": ""
+      "descriere": "",
+      "poza": null,
+      "poza_profil": null,
+      "facilitati": [],
+      "galerie": []
     }
   ],
   "courts": [
@@ -28,7 +40,8 @@
       "sport": "Fotbal",
       "oras": "Reghin",
       "pret": 194,
-      "baza_sportiva_id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b"
+      "baza_sportiva_id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b",
+      "poza": "https://ndubcdwohqzgxpuiowye.supabase.co/storage/v1/object/public/poze_terenuri/ca2cui3abjd_1790594187043.png"
     },
     {
       "id": 10,
@@ -36,7 +49,8 @@
       "sport": "Tenis",
       "oras": "Reghin",
       "pret": 19,
-      "baza_sportiva_id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b"
+      "baza_sportiva_id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b",
+      "poza": "https://ndubcdwohqzgxpuiowye.supabase.co/storage/v1/object/public/poze_terenuri/jlr0ph0xljh_1790594245095.png"
     },
     {
       "id": 11,
@@ -44,7 +58,8 @@
       "sport": "Tenis",
       "oras": "Târgu Mureș",
       "pret": 23,
-      "baza_sportiva_id": "ab6d8804-bb31-418f-a455-7558b97eb142"
+      "baza_sportiva_id": "ab6d8804-bb31-418f-a455-7558b97eb142",
+      "poza": "https://ndubcdwohqzgxpuiowye.supabase.co/storage/v1/object/public/poze_terenuri/lzvqzacd6kf_1790594287838.png"
     },
     {
       "id": 12,
@@ -52,7 +67,8 @@
       "sport": "Baschet",
       "oras": "Târgu Mureș",
       "pret": 221,
-      "baza_sportiva_id": "ab6d8804-bb31-418f-a455-7558b97eb142"
+      "baza_sportiva_id": "ab6d8804-bb31-418f-a455-7558b97eb142",
+      "poza": "https://ndubcdwohqzgxpuiowye.supabase.co/storage/v1/object/public/poze_terenuri/kkaf6wu5fq_1790594299883.png"
     },
     {
       "id": 13,
@@ -60,7 +76,8 @@
       "sport": "Fotbal",
       "oras": "Suceava",
       "pret": 10,
-      "baza_sportiva_id": null
+      "baza_sportiva_id": null,
+      "poza": "https://ndubcdwohqzgxpuiowye.supabase.co/storage/v1/object/public/poze_terenuri/fw50hnpoze_1791112514037.png"
     },
     {
       "id": 18,
@@ -68,7 +85,8 @@
       "sport": "Fotbal",
       "oras": "Târgu Mureș",
       "pret": 150,
-      "baza_sportiva_id": "2f8dee16-255d-4f3c-b8cb-8d59e7093f12"
+      "baza_sportiva_id": "2f8dee16-255d-4f3c-b8cb-8d59e7093f12",
+      "poza": null
     },
     {
       "id": 23,
@@ -76,7 +94,8 @@
       "sport": "Tenis",
       "oras": "Reghin",
       "pret": 25,
-      "baza_sportiva_id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b"
+      "baza_sportiva_id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b",
+      "poza": "https://ndubcdwohqzgxpuiowye.supabase.co/storage/v1/object/public/poze_terenuri/f31d7b7c-560e-4085-93da-1cf75f0803f9/df848be3-4fc5-4040-bc2b-7f7fbef9ba74.jpg"
     },
     {
       "id": 24,
@@ -84,7 +103,17 @@
       "sport": "Fotbal",
       "oras": "Reghin",
       "pret": 222,
-      "baza_sportiva_id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b"
+      "baza_sportiva_id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b",
+      "poza": null
+    },
+    {
+      "id": 29,
+      "nume": "lk",
+      "sport": "Tenis Picior",
+      "oras": "Reghin",
+      "pret": 12,
+      "baza_sportiva_id": "05bb1b11-d4d7-4dfb-91e7-095bb1ad457b",
+      "poza": null
     }
   ]
 }

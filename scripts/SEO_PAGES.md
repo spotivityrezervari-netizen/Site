@@ -58,6 +58,35 @@ Tests: `scripts/tests/seo-pages.test.mjs`, `seo-data.test.mjs`,
 `entity-paths.test.mjs`, and the browser tests `seo-multilingual-browser`,
 `seo-schema-browser`, `entity-navigation-browser`, `home-gallery-browser`.
 
+## Court pages, lengths and legal pages (2026-12-20)
+
+An audit on 20.12.2026 (owner: "verifică site-ul pentru SEO … să nu fie niciun duplicat") found court pages of
+about 110–135 words that shared 85–87 % of their text with each other. Each court page now also has:
+
+- the base's facilities ("Facilități la {bază}"), when the base filled them in;
+- "Alte terenuri la {bază}": links to the base's other courts (never the court itself);
+- its own questions (`courtFaq` in `seo-content.mjs`), visible and as `FAQPage`: the court's published price
+  (only when there is one), how to book it, what to do when the hour is taken (the waiting list), cancellation,
+  and the sport's own question. The answers repeat only rules that hold for every court.
+
+Search results show about 60 characters of a title and 160 of a description. `fitTitle` and `fitDescription`
+in `seo-pages.mjs` first drop the optional words (" – Rezervări online" / " | Online foglalás" /
+" – book online", then " | Spotivity"; the parentheses of a description, then "pe Spotivity"), and only then
+cut at a word with "…". Guides can set a shorter `seoTitle`; the page heading keeps the full title.
+
+`confidentialitate.html`, `cookies.html` and `termeni.html` have a canonical link and Open Graph tags (Netlify
+serves them both with and without `.html`). They stay `noindex,follow`; the private booking page `rezervare/`
+stays `noindex,nofollow,noarchive` without a canonical.
+
+`refresh-seo-catalog.mjs` now opens the snapshot with `O_CREAT` too, so it also runs on Windows (it refused
+with EINVAL). The catalog was refreshed on 20.12.2026 (version 3, with facilities and gallery).
+
+Checked and fine: one H1, title, description and canonical per page; hreflang complete and reciprocal; the
+sitemap lists only canonical addresses; no duplicate ids, meta tags, styles or scripts; old addresses are
+server-side 301 redirects; 0 broken internal links. All pages are still `noindex` until launch (`DE-FACUT.md`).
+On Windows, the tests that create symbolic links fail with EPERM (they need Developer Mode); they are not
+affected by these changes.
+
 ## History (before 2026-12-14)
 
 `Idee Site/index.html` is the shared application shell. Its five sport sections

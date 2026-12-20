@@ -10,6 +10,8 @@ export const ARTICLES = Object.freeze([
     sport: 'Fotbal',
     published: '2026-12-14',
     title: 'Cum îți alegi ghetele de fotbal: crampoane, mărime și teren',
+    // Shorter title for search results (with " | Spotivity" at most 60 characters); the page heading keeps the full one.
+    seoTitle: 'Cum alegi ghetele de fotbal: crampoane și mărime',
     description: 'Ce ghete de fotbal alegi pentru gazon sintetic, iarbă naturală sau sală: tipurile de crampoane (FG, AG, TF, IC), mărimea corectă și îngrijirea lor.',
     summary: 'Tipul de teren decide crampoanele. Află ce înseamnă FG, SG, AG, TF și IC, cum verifici mărimea și cum îți păstrezi ghetele în formă.',
     body: [
@@ -52,7 +54,8 @@ export const ARTICLES = Object.freeze([
     sport: 'Tenis',
     published: '2026-12-14',
     title: 'Cum îți alegi racheta de tenis: cap, greutate, mâner și racordaj',
-    description: 'Ce rachetă de tenis alegi ca începător sau jucător avansat: mărimea capului, greutatea, echilibrul, mărimea mânerului, racordajul și racheta potrivită pentru copii.',
+    seoTitle: 'Cum alegi racheta de tenis: cap, greutate, mâner',
+    description: 'Ce rachetă de tenis alegi ca începător sau avansat: mărimea capului, greutatea, echilibrul, mânerul, racordajul și racheta potrivită pentru copii.',
     summary: 'Mărimea capului, greutatea și mânerul fac diferența dintre o rachetă care te ajută și una care te obosește. Iată cum alegi.',
     body: [
       { p: 'O rachetă potrivită face jocul mai ușor și îți protejează brațul. Cele mai multe rachete pentru adulți au aceeași lungime, așa că diferențele importante sunt la cap, greutate, echilibru, mâner și racordaj.' },

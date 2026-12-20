@@ -60,6 +60,7 @@ export const UI = {
     sportsInCity: city => `Sporturi în ${city}`, basesInCity: city => `Baze sportive în ${city}`, faq: 'Întrebări frecvente',
     allOf: sport => `Toate ${noun(sport, 'ro').replace(/^terenuri/, 'terenurile')}`, courtCard: (court, sport, place) => `Rezervă ${court}, ${noun(sport, 'ro', 1)}, ${place}`,
     photoAlt: (court, sport, place) => `${capital(noun(sport, 'ro', 1))} ${court}, ${place}`, galleryAlt: (base, index) => `${base} – fotografia ${index}`,
+    facilitiesAt: name => `Facilități la ${name}`, otherCourtsAt: name => `Alte terenuri la ${name}`,
     coverAlt: base => `${base} – baza sportivă`, sportsBase: 'Bază sportivă', standalone: 'Teren independent', price: 'Tarif publicat',
     citiesList: 'Orașe cu terenuri', allSportsCta: 'Vezi toate sporturile', moved: 'Pagina s-a mutat', movedText: 'Adresa acestei pagini a fost actualizată.',
     movedLink: 'Continuă către pagina actuală', movedHome: 'Pagina principală Spotivity', movedTitle: 'Adresă actualizată | Spotivity',
@@ -73,6 +74,7 @@ export const UI = {
     noscript: 'A friss időpontokhoz és a foglaláshoz kapcsold be a JavaScriptet.', breadcrumb: 'Navigáció', related: 'Kapcsolódó oldalak',
     otherSports: 'További sportok', byCity: sport => `${capital(noun(sport, 'hu'))} városok szerint`, inOtherCities: sport => `${capital(noun(sport, 'hu'))} más városokban`,
     sportsInCity: city => `Sportok – ${city}`, basesInCity: city => `Sportközpontok – ${city}`, faq: 'Gyakori kérdések',
+    facilitiesAt: name => `Szolgáltatások – ${name}`, otherCourtsAt: name => `További pályák – ${name}`,
     allOf: sport => `Az összes ${noun(sport, 'hu')}`, courtCard: (court, sport, place) => `${court} foglalása, ${noun(sport, 'hu', 1)}, ${place}`,
     photoAlt: (court, sport, place) => `${court} ${noun(sport, 'hu', 1)}, ${place}`, galleryAlt: (base, index) => `${base} – ${index}. fotó`,
     coverAlt: base => `${base} sportközpont`, sportsBase: 'Sportközpont', standalone: 'Önálló pálya', price: 'Óradíj',
@@ -88,6 +90,7 @@ export const UI = {
     noscript: 'Turn on JavaScript to see the live schedule and book a court.', breadcrumb: 'Breadcrumb', related: 'Related pages',
     otherSports: 'Other sports', byCity: sport => `${capital(noun(sport, 'en'))} by city`, inOtherCities: sport => `${capital(noun(sport, 'en'))} in other cities`,
     sportsInCity: city => `Sports in ${city}`, basesInCity: city => `Sports centres in ${city}`, faq: 'Frequently asked questions',
+    facilitiesAt: name => `Facilities at ${name}`, otherCourtsAt: name => `Other courts at ${name}`,
     allOf: sport => `All ${noun(sport, 'en')}`, courtCard: (court, sport, place) => `Book ${court}, ${noun(sport, 'en', 1)}, ${place}`,
     photoAlt: (court, sport, place) => `${capital(noun(sport, 'en', 1))} ${court}, ${place}`, galleryAlt: (base, index) => `${base} – photo ${index}`,
     coverAlt: base => `${base} sports centre`, sportsBase: 'Sports centre', standalone: 'Independent court', price: 'Published price',
@@ -299,6 +302,32 @@ export function basePage(language, { base, city, courts, sports }) {
       description: `${base}, sports centre in ${city}: ${courtsCount('en', courts)}${sports.length ? ` (${sportText})` : ''}. See the courts and book online on Spotivity.`,
       intro: `Sports centre in ${city}${sports.length ? ` with ${sportText}` : ''}.` }
   }[language];
+}
+
+// Questions of one court page: its own price, how to book it, a taken hour
+// (the waiting list), cancellation and the sport's own question. Only rules
+// that hold for every court; the price is the published one.
+export function courtFaq(sport, language, { court, price }) {
+  const money = price === null || price === undefined ? null : format[language].format(price);
+  const cancel = bookingFaq(language, '')[2];
+  const own = {
+    ro: [
+      ...(money ? [{ question: `Cât costă o oră la ${court}?`, answer: `Tariful publicat este ${money} lei pe oră. Prețul exact și totalul le vezi în formularul de rezervare, înainte să confirmi.` }] : []),
+      { question: `Cum rezerv ${court}?`, answer: 'Deschide programul de pe această pagină, alege data și una sau mai multe ore libere consecutive, apoi confirmă rezervarea. Confirmarea o primești pe email.' },
+      { question: `Ce fac dacă ora pe care o vreau la ${court} e ocupată?`, answer: 'Pe ora ocupată apeși „Anunță-mă”. Dacă cine a rezervat anulează, primești un email și poți rezerva tu ora. O ia primul care o rezervă.' }
+    ],
+    hu: [
+      ...(money ? [{ question: `Mennyibe kerül egy óra itt: ${court}?`, answer: `A közzétett óradíj ${money} lej. A pontos árat és a végösszeget a foglalási űrlapon látod, a megerősítés előtt.` }] : []),
+      { question: `Hogyan foglalhatom le ezt a pályát: ${court}?`, answer: 'Nyisd meg az időpontokat ezen az oldalon, válaszd ki a dátumot és egy vagy több egymást követő szabad órát, majd erősítsd meg a foglalást. A visszaigazolást e-mailben kapod meg.' },
+      { question: `Mi a teendő, ha a kívánt óra foglalt itt: ${court}?`, answer: 'A foglalt órán kérj értesítést. Ha a foglaló lemondja, e-mailt kapsz, és lefoglalhatod az órát. Az kapja meg, aki elsőként foglal.' }
+    ],
+    en: [
+      ...(money ? [{ question: `How much is an hour at ${court}?`, answer: `The published price is RON ${money} per hour. You see the exact price and the total in the booking form before you confirm.` }] : []),
+      { question: `How do I book ${court}?`, answer: 'Open the schedule on this page, choose the date and one or more consecutive free hours, then confirm the booking. You receive the confirmation by email.' },
+      { question: `What if the hour I want at ${court} is taken?`, answer: 'Ask to be notified on the taken hour. If the booking is cancelled, you get an email and can book the hour yourself. The first person to book it gets it.' }
+    ]
+  }[language];
+  return [...own, cancel, SPORT_EXTRA[language][sport]];
 }
 
 export function courtPage(sport, language, { court, base, city }) {

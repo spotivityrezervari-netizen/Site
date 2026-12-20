@@ -15,7 +15,7 @@ import { lstat, open } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { redirectSeoAlias } from './seo-alias-runtime.mjs';
-import { UI, FACILITIES, HOME, LOCALES, SHELL_TEXT, noun, sportPage, sportsPage, cityPage, citySportPage, basePage, courtPage } from './seo-content.mjs';
+import { UI, FACILITIES, HOME, LOCALES, SHELL_TEXT, noun, sportPage, sportsPage, cityPage, citySportPage, basePage, courtPage, courtFaq } from './seo-content.mjs';
 import { ARTICLES, ABOUT } from './seo-articles.mjs';
 const require = createRequire(import.meta.url);
 const paths = require('../Idee Site/js/entity-paths.js');
@@ -358,6 +358,22 @@ const linkList = (items, heading, id) => items.length ? `<nav class="category-ci
 const related = (items, label) => items.length ? `<nav class="category-related" aria-label="${escape(label)}">${items.map(item => link(item.route, item.label)).join(' ')}</nav>` : '';
 const money = (value, language) => new Intl.NumberFormat({ ro: 'ro-RO', hu: 'hu-HU', en: 'en-GB' }[language]).format(value);
 const basePhotoUrl = value => value ? STORAGE + 'poze_baze_sportive/' + value : '';
+// Search results show about 60 characters of a title and 160 of a description. Long base,
+// court or city names would push the important part out, so the optional words go first.
+const TITLE_MAX = 60, DESCRIPTION_MAX = 160;
+const cut = (value, max) => value.length <= max ? value : value.slice(0, value.lastIndexOf(' ', max - 1)).replace(/[\s,;:–-]+$/, '') + '…';
+export function fitTitle(title) {
+  for (const optional of [' – Rezervări online', ' | Online foglalás', ' – book online', ' | Spotivity']) {
+    if (title.length <= TITLE_MAX) break;
+    title = title.replace(optional, '');
+  }
+  return cut(title, TITLE_MAX + 5);
+}
+export function fitDescription(description) {
+  if (description.length > DESCRIPTION_MAX) description = description.replace(/ \([^)]*\)/, '');
+  if (description.length > DESCRIPTION_MAX) description = description.replace(/ (?:pe Spotivity|a Spotivityn|on Spotivity)(?=[.,])/, '');
+  return cut(description, DESCRIPTION_MAX);
+}
 
 export function generateSeoFiles({ template, catalog: input, routeHistory, baseUrl = PAGES_BASE_URL, dictionary }) {
   if (![PAGES_BASE_URL, PRODUCTION_BASE_URL].includes(baseUrl)) throw new Error('Unreviewed SEO deployment origin.');
@@ -504,8 +520,13 @@ export function generateSeoFiles({ template, catalog: input, routeHistory, baseU
       const place = base ? `${base.nume}, ${city}` : city;
       const photo = court.poza ? `<img class="entity-cover" src="${escape(court.poza)}" alt="${escape(ui.photoAlt(court.nume, court.sport, place))}" width="1200" height="675" loading="eager" fetchpriority="high" decoding="async">` : '';
       const intro = `${escape(copy.intro)}${base ? `${link(baseRoute(base, language), base.nume, ` data-entity-base-id="${escape(base.id)}"`)}.` : ''}`;
-      body = `${breadcrumb(crumbs, language)}<section class="entity-page" aria-labelledby="entity-title">${photo}<p class="entity-eyebrow">${escape(copy.eyebrow)}</p><h1 id="entity-title">${escape(copy.heading)}</h1><p class="entity-intro">${intro}</p>${court.pret === null ? '' : `<p class="entity-price">${escape(ui.price)}: ${escape(money(court.pret, language))} ${escape(ui.perHour)}</p>`}<button type="button" class="home-reserve-button" data-entity-booking="${escape(court.id)}">${escape(ui.reserve)}</button>${snapshotNote(language)}${related([{ route: entry.sports[court.sport][language], label: citySportPage(court.sport, language, { city, count: 1, bases: [], prices: [], otherSports: [] }).heading }, { route: paths.sportPath(court.sport, language), label: ui.allOf(court.sport) }], ui.related)}</section>`;
-      data = { place: { name: court.nume, city: court.oras, images: court.poza ? [court.poza] : [] }, ...(base ? { containedIn: { route: baseRoute(base, language), name: base.nume, city: base.oras } } : {}) };
+      // What makes each court page its own: the base's facilities, its other courts and the court's questions.
+      const courtFacilities = base?.facilitati.length ? `<section class="base-facilities" aria-labelledby="court-facilities-title"><h2 id="court-facilities-title">${escape(ui.facilitiesAt(base.nume))}</h2><ul>${base.facilitati.map(key => `<li data-facility="${escape(key)}">${escape(FACILITIES[key][language])}</li>`).join('')}</ul></section>` : '';
+      const siblings = base ? catalog.courts.filter(other => other.baza_sportiva_id === String(base.id) && String(other.id) !== String(court.id)) : [];
+      const otherCourts = linkList(siblings.map(other => ({ route: courtRoute(other, language), label: `${other.nume} – ${sportLabel(other.sport, language)}` })), ui.otherCourtsAt(base?.nume ?? ''), 'court-siblings-title');
+      const faq = courtFaq(court.sport, language, { court: court.nume, price: court.pret });
+      body = `${breadcrumb(crumbs, language)}<section class="entity-page" aria-labelledby="entity-title">${photo}<p class="entity-eyebrow">${escape(copy.eyebrow)}</p><h1 id="entity-title">${escape(copy.heading)}</h1><p class="entity-intro">${intro}</p>${court.pret === null ? '' : `<p class="entity-price">${escape(ui.price)}: ${escape(money(court.pret, language))} ${escape(ui.perHour)}</p>`}<button type="button" class="home-reserve-button" data-entity-booking="${escape(court.id)}">${escape(ui.reserve)}</button>${courtFacilities}${otherCourts}${snapshotNote(language)}${related([{ route: entry.sports[court.sport][language], label: citySportPage(court.sport, language, { city, count: 1, bases: [], prices: [], otherSports: [] }).heading }, { route: paths.sportPath(court.sport, language), label: ui.allOf(court.sport) }], ui.related)}</section>${faqSection(faq, ui.faq)}`;
+      data = { faq, place: { name: court.nume, city: court.oras, images: court.poza ? [court.poza] : [] }, ...(base ? { containedIn: { route: baseRoute(base, language), name: base.nume, city: base.oras } } : {}) };
       if (court.poza) { image = court.poza; imageAlt = ui.photoAlt(court.nume, court.sport, place); }
       bodyAttribute = ` data-court-id="${escape(court.id)}"`;
     } else if (page.kind === 'blog') {
@@ -517,7 +538,7 @@ export function generateSeoFiles({ template, catalog: input, routeHistory, baseU
     } else if (page.kind === 'article') {
       const { article } = page;
       ({ title, description } = article);
-      title = `${article.title} | Spotivity`;
+      title = `${article.seoTitle ?? article.title} | Spotivity`;
       crumbs = [home, { name: ui.blog, route: 'ro/blog/' }, { name: article.title, route: page.route }];
       const date = new Date(article.published + 'T12:00:00Z').toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
       const blocks = article.body.map(block => block.h2 ? `<h2>${escape(block.h2)}</h2>` : block.ul ? `<ul>${block.ul.map(item => `<li>${escape(item)}</li>`).join('')}</ul>` : `<p>${escape(block.p)}${block.link ? ` ${link(paths.sportPath(block.link.sport, 'ro'), block.link.text)}.` : ''}</p>`).join('');
@@ -538,6 +559,7 @@ export function generateSeoFiles({ template, catalog: input, routeHistory, baseU
     if (!['home', 'blog', 'article', 'about'].includes(page.kind)) html = html.replace('</main>', `<noscript><p class="category-catalog-note">${escape(ui.noscript)}</p></noscript>\n</main>`);
     html = localize(html, language, dictionary);
     html = languageLinks(html, page);
+    title = fitTitle(title); description = fitDescription(description);
     html = metadata(html, { baseUrl, title, description, route: page.route, language, alternates: page.draft ? '' : alternateLinks(baseUrl, page), robots, image, imageAlt });
     html = structuredData(html, { baseUrl, kind: page.kind, lang: language, route: page.route, title, crumbs: crumbs.map(({ name, route }) => ({ name, route })), ...data });
     const prefix = '../'.repeat(page.route.split('/').filter(Boolean).length);
