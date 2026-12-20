@@ -3,6 +3,14 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-20 (96): Line logo redrawn one to one with the avatar, in the same style (owner: „fă-l 1 la 1 cu avatarul, dar în stilul acesta care e acum”)
+
+- Geometry taken from the avatar (`assets/imagini/spotivity-256.webp`, the same picture as `avatar2.png`); style unchanged (clean shaded ball colours, `PAL`, thin S, one clear gap everywhere).
+- S: the centre line of the avatar's white S (traced on a 1000 px copy, smoothed, 31 points in `S_AVATAR`), through the same thread ends (-4,-94.9) and (-12,94.2). Width profile = the avatar's, scaled to the thin ribbon (half width 1.25 → about 4.6).
+- Balls fitted to the avatar: the pattern on the avatar's lines and the disc over the ball's area. Football: ellipse 53.6 × 64.8 at 28° (the avatar draws it in perspective), centre (-49,-33.5), pentagons on the avatar's (IoU 0.68). Volleyball: ellipse 49.5 × 93.4 at 55.4°, centre (-50.5,57.7), fitted to its visible outline (0.7 mean error); each strip takes the avatar's colour (`V_COLOURS`, 87 % of the pixels agree). Basketball: circle (33.1,-27.1) r 68.9, turned so the seams are the avatar's (the arc at the top and the two arcs on the right). Tennis: circle (37.9,60.8) r 60.4, seam on the avatar's.
+- Stacking as in the avatar: S, volleyball, football, tennis, basketball. The tennis ball shows on both sides of the S (on the left as the green band between the volleyball and the S), new `side` 0.
+- `Ball` gained optional ellipses (`ell`, `sdist`, `svg`, gradients via `gradientTransform`). Worst margin 0.000; symbol 22.4 KiB; the generated pages were regenerated. The 15.12 generator is in git history (commit 6d572de).
+
 ## 2026-12-15 (95): Line logo: football pentagons with clean corners (owner: „mai fă la minge”)
 
 - The pentagons showed stepped corners: a seam (2.3 wide, same dark colour) ran along only some of their edges, so those edges looked half a line wider than the others. Each pentagon now has an outline in its own colour, as wide as a seam (`stroke-width` LINE, round joins), so every edge is the same and the corners are clean.
