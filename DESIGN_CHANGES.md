@@ -3,6 +3,12 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-21 (97): Line logo in white lines only, the avatar's sketch (owner: „scoate culorile, ia doar schița de la avatar și las-o în linii albe”)
+
+- Same geometry as (96) (S and balls fitted to the avatar). `COLOURS = False` in `mklogo-emblem.py`: no ball fills, shades, highlights or masks; every ball outline and every seam (football pentagon edges, basketball and tennis seams, volleyball strips) is drawn in the logo ink, 2.3 wide, with the same clear gap at every crossing. The dark disc, the S and the rim are unchanged.
+- Outline slivers shorter than 18 units (a ball peeking out between two others) are left out: without colour they read as stray dashes (one of the football between the S and the volleyball, one of the basketball at the top).
+- Symbol 22.4 → 6.4 KiB. Worst margin 0.000. `COLOURS = True` brings back (96).
+
 ## 2026-12-20 (96): Line logo redrawn one to one with the avatar, in the same style (owner: „fă-l 1 la 1 cu avatarul, dar în stilul acesta care e acum”)
 
 - Geometry taken from the avatar (`assets/imagini/spotivity-256.webp`, the same picture as `avatar2.png`); style unchanged (clean shaded ball colours, `PAL`, thin S, one clear gap everywhere).
