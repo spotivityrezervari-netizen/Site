@@ -3,13 +3,6 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
-## 2026-12-21 (101): Line logo: four balls of the same size, each whole and with its classic pattern (owner: „liniile să fie clare, egale și să se diferențieze mingile una de alta, să aibă fiecare aceeași proporție”)
-
-- Before, the balls had the avatar's sizes and perspective (the volleyball a 49 × 93 ellipse, the basketball r 69, the football r 59), lay one behind another and were cut by the S, so their lines ran into each other. Now all four are circles of r 34, none behind another, each a whole ball with one outline and its seams 2.3 wide, with the same gap everywhere.
-- Each ball shows its classic face-on pattern, so they read apart at a glance: football with a pentagon to the front, basketball as a cross with two side seams (drawn flat, `B_TURN` 25°), volleyball with three panels meeting in the middle (a cube corner to the front), tennis ball with its two opposite seams.
-- Places searched so each ball shows as much as possible beside the S and inside the rim: football top left (-49.2,-28.5), basketball in the S's upper bowl (40.6,-49.1), volleyball bottom left (-58.6,44.9), tennis ball in the S's lower bowl (10.9,19.9). The S, the rim and the disc are unchanged.
-- The traced lines of (100) (`avatar-lines.json`) are no longer used. Worst margin 0.000; symbol 6.7 → 7.7 KiB; the generated pages were regenerated.
-
 ## 2026-12-21 (100): Line logo: volleyball and tennis seams traced from the avatar (owner: „se văd foarte urât, mai încearcă”)
 
 - (99) still drew both from a sphere pattern, which did not match what the avatar shows. Now, in white lines only, their seams are the avatar's own lines: the borders between the volleyball's blue, yellow and white bands (traced from `assets/imagini/avatar2.png`), and the centre of the tennis ball's white seam. Stored in `avatar-lines.json` next to `mklogo-emblem.py`, in logo units; clipped with the same gaps as every other line.
