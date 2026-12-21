@@ -79,6 +79,20 @@
         gradient.setAttribute('y2', String(shell.offsetHeight));
         len = line.getTotalLength();
         line.style.strokeDasharray = String(len);
+        // Where each ring sits along the thread (the path runs through every ring's centre), so a
+        // ring lights exactly when the tip gets there (owner, 21.12: „bulina să se coloreze doar când
+        // ajung efectiv cu linia acolo, nu înainte”). Searched forward from the previous ring.
+        nodeAt = [];
+        let from = 0;
+        for (const p of pts) {
+            let best = from, bestD = Infinity;
+            for (let at = from; at <= len; at += 3) {
+                const q = line.getPointAtLength(at), dist = Math.hypot(q.x - p.x, q.y - p.y);
+                if (dist < bestD) { bestD = dist; best = at; }
+                if (dist < 1) break;
+            }
+            nodeAt.push(best); from = best;
+        }
         // Phones and tablets: the lowest point reached so far, every 6px along the path, so the
         // tip can follow the screen instead of running ahead of it (owner, 14.12: on the phone
         // the line ran out of sight; "măcar să se vadă vârful cum coboară").
@@ -91,6 +105,7 @@
         progress();
     }
     let samples = [];
+    let nodeAt = [];
     // Length of path drawn when the tip has come down to y (shell coordinates).
     function reachAt(y) {
         let lo = 0, hi = samples.length - 1;
@@ -116,9 +131,9 @@
             comet.setAttribute('transform', `translate(${q.x},${q.y})`);
             comet.setAttribute('opacity', '1');
         } else comet.setAttribute('opacity', '0');
-        // A ring lights when the tip reaches its height.
-        const lightAt = vh * (samples.length ? .6 : .72);
-        for (const node of nodes) node.classList.toggle('lit', still || node.getBoundingClientRect().top < lightAt);
+        // A ring lights when the drawn thread reaches it, not before.
+        const drawn = len * t;
+        nodes.forEach((node, i) => node.classList.toggle('lit', still || (nodeAt.length === nodes.length && drawn >= nodeAt[i] - 1)));
     }
 
     // ---- the rolling balls ------------------------------------------------------------

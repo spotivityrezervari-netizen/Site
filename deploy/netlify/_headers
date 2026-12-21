@@ -35,6 +35,11 @@
   Cache-Control: private, no-store
   X-Robots-Tag: noindex, nofollow, noarchive
 
+# The unsubscribe page (dezabonare/?t=...) carries a personal link: never cached, never indexed.
+/dezabonare/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+
 /sitemap.xml
   Cache-Control: no-cache
 

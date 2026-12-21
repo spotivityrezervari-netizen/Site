@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; img-src 'self' data: https://ndubcdwohqzgxpuiowye.supabase.co; connect-src 'self' https://ndubcdwohqzgxpuiowye.supabase.co; font-src 'self'; media-src 'none'; worker-src 'none'; manifest-src 'self'; form-action 'none'; upgrade-insecure-requests">
+    <meta name="referrer" content="no-referrer">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- A personal unsubscribe link: never indexed, its links are not followed. -->
+    <meta name="robots" content="noindex,nofollow,noarchive">
+    <meta name="theme-color" content="#101a14">
+    <title>Dezabonare de la anunțuri | Spotivity</title>
+    <meta name="description" content="Oprește anunțurile Spotivity pe email. Emailurile despre rezervările tale vin în continuare.">
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/imagini/spotivity-32.png">
+    <link rel="apple-touch-icon" href="../assets/imagini/spotivity-96.png">
+    <link rel="stylesheet" href="../css/booking-share.css?v=2">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3" integrity="sha384-dl/4LkSyQ4uEucc48NM6VDZLAjLLq9yMzZ5JLXumBq7Ld33XBof73hseOqPhO89+" crossorigin="anonymous" defer></script>
+    <script src="../js/db.js?v=3" defer></script>
+    <script src="../js/announcement-unsubscribe.js?v=1" defer></script>
+</head>
+<body class="booking-share-page">
+    <div class="share-fundal" aria-hidden="true"></div>
+    <header class="share-antet">
+        <a class="share-logo" href="../"><img src="../assets/imagini/spotivity-96.png" alt="" width="32" height="32">Spotivity</a>
+    </header>
+    <main class="share-main">
+        <article class="share-card" aria-labelledby="dezabonare-titlu">
+            <p class="share-eticheta">Anunțuri pe email</p>
+            <h1 id="dezabonare-titlu">Dezabonare de la anunțuri</h1>
+            <p id="dezabonare-text" class="share-baza">Nu vei mai primi emailurile cu noutăți de la Spotivity. Emailurile despre rezervările tale (confirmări, anulări, lista de așteptare) vin în continuare.</p>
+            <p id="dezabonare-status" class="share-status" role="status" aria-live="polite" hidden></p>
+            <p class="share-actiuni">
+                <button id="dezabonare-buton" type="button" class="share-buton share-principal">Dezabonează-mă</button>
+                <a class="share-buton" href="../">Mergi pe Spotivity</a>
+            </p>
+            <p class="share-nota">Ai întrebări? Scrie-ne la <a href="mailto:suport@spotivity.ro">suport@spotivity.ro</a>.</p>
+        </article>
+    </main>
+</body>
+</html>

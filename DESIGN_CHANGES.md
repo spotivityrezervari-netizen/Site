@@ -3,6 +3,12 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-21 (98): The rings along the thread light when the line reaches them, not before (owner: „bulina să se coloreze doar când ajung efectiv cu linia acolo”)
+
+- Before: a ring lit as soon as it scrolled above 60% (phone) or 72% (wide screen) of the window, which was often earlier than the drawn tip got to it. Now `js/home-thread.js` (v=6) finds each ring's place along the path once per layout (the path runs through every ring's centre) and lights it when the drawn length passes that place.
+- Reduced motion unchanged: the whole line drawn and every ring lit. At the bottom of the page every ring is lit, as before.
+- `home-thread-browser.test.cjs` checks it at all 5 sizes: at each step of a scroll down, every ring is lit exactly when the drawn length is past it.
+
 ## 2026-12-21 (97): Line logo in white lines only, the avatar's sketch (owner: „scoate culorile, ia doar schița de la avatar și las-o în linii albe”)
 
 - Same geometry as (96) (S and balls fitted to the avatar). `COLOURS = False` in `mklogo-emblem.py`: no ball fills, shades, highlights or masks; every ball outline and every seam (football pentagon edges, basketball and tennis seams, volleyball strips) is drawn in the logo ink, 2.3 wide, with the same clear gap at every crossing. The dark disc, the S and the rim are unchanged.

@@ -37,6 +37,32 @@ const base=process.env.SITE_BASE_URL||'http://127.0.0.1:8105/';
  try{
   for(const [width,height] of [[1528,684],[1920,1080],[1366,768],[820,1180],[390,844]]){
    const view=await open('',width,height);
+   // A ring lights only once the drawn thread has reached it (owner, 21.12): at every scroll step,
+   // each ring is lit exactly when the drawn length passes the ring's place on the path.
+   const early=await view.page.evaluate(async()=>{
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const line=document.getElementById('fir-line'),bad=[];let checked=0;
+    const nodes=[...document.querySelectorAll('.fir-node')];
+    // first let the court rows finish loading (the page grows), as the bottom check below does
+    let height=-1;
+    for(let i=0;i<40&&height!==document.documentElement.scrollHeight;i++){height=document.documentElement.scrollHeight;scrollTo(0,height);await new Promise(resolve=>setTimeout(resolve,100));await frame();}
+    for(let y=0;y<=document.documentElement.scrollHeight;y+=Math.round(innerHeight/5)){
+     scrollTo(0,y);await frame();
+     const len=line.getTotalLength(),drawn=len-Number(line.style.strokeDashoffset||0),m=line.getScreenCTM();
+     for(const node of nodes){
+      const r=node.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+      let at=0,best=Infinity;
+      for(let l=0;l<=len;l+=2){const p=line.getPointAtLength(l),x=m.a*p.x+m.c*p.y+m.e,yy=m.b*p.x+m.d*p.y+m.f,d=Math.hypot(x-cx,yy-cy);if(d<best){best=d;at=l;}}
+      if(Math.abs(drawn-at)<6)continue; // the tip is on the ring right now
+      checked++;
+      if(node.classList.contains('lit')!==(drawn>at))bad.push({y,drawn:Math.round(drawn),at:Math.round(at),lit:node.classList.contains('lit')});
+     }
+    }
+    scrollTo(0,0);await frame();
+    return {bad,checked};
+   });
+   assert.ok(early.checked>10,`Rings were checked while scrolling at ${width}px`);
+   assert.deepEqual(early.bad,[],`A ring lights only when the thread reaches it at ${width}px`);
    // The court rows render after load and make the page taller: scroll again until the
    // height is stable, so "the bottom" is the real bottom of the page.
    await view.page.evaluate(async()=>{
