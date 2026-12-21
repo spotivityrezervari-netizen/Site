@@ -3,6 +3,12 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-21 (99): Line logo: volleyball stripes reach the rim, tennis seam drawn as a band with its U-turn (owner: „mingea de tenis și cea de volei nu arată chiar bine”)
+
+- Volleyball: where its outline is not drawn (it would lie on the rim, at the left and bottom, as in the avatar), the stripes stopped short at that invisible edge and read as loose lines. Now a seam keeps its gap only from outline pieces that are drawn (`SHOWN`), so the stripes run on to the rim. Same for every ball.
+- Tennis: the seam is drawn as a band, its two edges (`T_SEAM` .06), like the avatar's white seam. In white lines only, the ball is turned (`T_ROT_LINES` = rot(154.5, 118.1, 123.2)) so the seam shows its U-turn in the open corner at the bottom right; the avatar's rotation put it along the rim, where it read as a stray line. Chosen by eye from a search (seam away from the S and the rim, both band edges whole). `COLOURS = True` keeps the avatar's rotation.
+- Worst margin 0.000; symbol 6.4 → 6.9 KiB; the generated pages were regenerated.
+
 ## 2026-12-21 (98): The rings along the thread light when the line reaches them, not before (owner: „bulina să se coloreze doar când ajung efectiv cu linia acolo”)
 
 - Before: a ring lit as soon as it scrolled above 60% (phone) or 72% (wide screen) of the window, which was often earlier than the drawn tip got to it. Now `js/home-thread.js` (v=6) finds each ring's place along the path once per layout (the path runs through every ring's centre) and lights it when the drawn length passes that place.
