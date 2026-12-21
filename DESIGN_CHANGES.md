@@ -3,6 +3,12 @@
 Changes made only to the visual layer (the page background). Newest first.
 Restore point: git tag `design-before-background` (commit 304a439, before any design change).
 
+## 2026-12-21 (100): Line logo: volleyball and tennis seams traced from the avatar (owner: „se văd foarte urât, mai încearcă”)
+
+- (99) still drew both from a sphere pattern, which did not match what the avatar shows. Now, in white lines only, their seams are the avatar's own lines: the borders between the volleyball's blue, yellow and white bands (traced from `assets/imagini/avatar2.png`), and the centre of the tennis ball's white seam. Stored in `avatar-lines.json` next to `mklogo-emblem.py`, in logo units; clipped with the same gaps as every other line.
+- The tennis ball is back to the avatar's rotation; `T_SEAM` and `T_ROT_LINES` from (99) are gone. Volleyball stripes still run to the rim where no outline is drawn.
+- Worst margin 0.000; symbol 6.7 KiB; the generated pages were regenerated. `COLOURS = True` unchanged.
+
 ## 2026-12-21 (99): Line logo: volleyball stripes reach the rim, tennis seam drawn as a band with its U-turn (owner: „mingea de tenis și cea de volei nu arată chiar bine”)
 
 - Volleyball: where its outline is not drawn (it would lie on the rim, at the left and bottom, as in the avatar), the stripes stopped short at that invisible edge and read as loose lines. Now a seam keeps its gap only from outline pieces that are drawn (`SHOWN`), so the stripes run on to the rim. Same for every ball.
