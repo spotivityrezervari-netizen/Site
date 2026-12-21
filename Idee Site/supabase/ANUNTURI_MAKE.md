@@ -27,6 +27,13 @@ Pentru fiecare **anunț nou** folosește un UUID nou în `id_campanie`; păstrea
 
 Scenariile au programare **on-demand** și sunt lăsate inactive pentru activarea automată. Planul curent are două locuri active, ocupate de rezervări și chat; API-ul Make refuză activarea unui al treilea scenariu. Nu au fost oprite automatizările existente și nu a fost schimbat abonamentul. Pentru anunțuri se folosește rularea manuală **Run once** din editor. Execuția automată prin API nu a putut fi validată din cauza acestei limite.
 
+## Dezabonare (migrarea 061, 21.12.2026)
+
+- Fiecare anunț către **clienți** are la final „Dezabonează-te” (link personal semnat spre `https://spotivity.ro/dezabonare/?t=…`) și antetele `List-Unsubscribe` / `List-Unsubscribe-Post`, pentru butonul „Dezabonare” din Gmail/Yahoo. Make le pune din `announcement_claim` (`list_unsubscribe`, `list_unsubscribe_post`) în modulul 206.
+- Cine s-a dezabonat nu mai intră în publicul „clients”. Dacă se dezabonează după ce campania a fost aprobată, e sărit (`audience_changed`), nu primește emailul.
+- Anunțurile pentru administratori nu au dezabonare (sunt mesaje de serviciu). Emailurile despre rezervări nu sunt afectate.
+- Pagina doar cere confirmarea; un `GET` nu dezabonează pe nimeni (scanerele de linkuri). Dezabonarea dintr-un clic e un `POST` la funcția `announcement-unsubscribe`.
+
 ## Erori și prevenirea dublurilor
 
 Din 18.11.2026 modulul de trimitere este **Resend SMTP** (`email:ActionSendEmail`), în locul Gmail; regulile de mai jos rămân aceleași. La eroare scenariul se oprește, fără retry automat de email. Registrul privat Supabase păstrează separat `pending`, `sending`, `sent` și `skipped`. `sending` indică un rezultat de reconciliat manual, nu permisiunea de a retrimite: serviciul de email ar fi putut accepta deja mesajul înainte de pierderea răspunsului. Nu relua direct de la modulul de email și nu crea o nouă campanie doar pentru a forța o retrimitere incertă. Un rezultat de succes al trimiterii confirmă acceptarea trimiterii, nu ajungerea în inbox.

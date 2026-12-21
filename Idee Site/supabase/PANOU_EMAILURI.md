@@ -16,6 +16,8 @@ Pentru lansarea pe domeniul final, migrarea031 este pregătită separat în Git 
 
 Modificarea textului, grupului sau imaginii invalidează confirmarea. Un dublu click sau o reluare a aceleiași campanii nu resetează destinatarii procesați. După o eroare verifică istoricul înainte să creezi un anunț nou.
 
+**Dezabonare (din 21.12.2026, migrarea 061):** numărul de clienți din previzualizare nu îi include pe cei care s-au dezabonat. Fiecare email către clienți are la final „Dezabonează-te”; nu trebuie să scrii tu nimic despre dezabonare în mesaj. Detalii: `ANUNTURI_MAKE.md`.
+
 ## Organizarea Make
 
 Se păstrează **două scenarii active**, fără schimbarea abonamentului:
