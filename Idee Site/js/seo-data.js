@@ -13,7 +13,7 @@
         'https://spotivity.ro/'
     ]);
     const languages = Object.freeze(['ro', 'hu', 'en']);
-    const homeTitle = 'Spotivity — Rezervări terenuri de sport';
+    const homeTitle = 'Spotivity — Terenuri și baze sportive, rezervare online';
     const catalogTitle = 'Terenuri de sport – Rezervări online | Spotivity';
     const logoPath = 'assets/imagini/spotivity-256.webp';
     const instagram = 'https://www.instagram.com/spotivity.ro/';

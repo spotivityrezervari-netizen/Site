@@ -94,7 +94,7 @@ const pass=message=>{checks++;console.log('PASS',message);};
     assert.deepEqual(await page.evaluate(()=>window.__deploymentCSP),[],'Existing startup must not generate CSP violations');
     // Each language has its own address; the English home is translated before JavaScript runs.
     await page.goto(site.url+'en/',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.lang==='en');
-    assert.equal(await page.locator('#home-nav-search-input').getAttribute('placeholder'),'Find a court');
+    assert.equal(await page.locator('#home-nav-search-input').getAttribute('placeholder'),'Court or centre');
     assert.deepEqual(await page.evaluate(()=>window.__deploymentCSP),[],'The English home starts without CSP violations');
     await page.goto(site.url+'ro/sporturi/fotbal/',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.lang==='ro');
     await page.evaluate(()=>{window.__sameDocument=true;});

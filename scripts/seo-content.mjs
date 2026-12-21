@@ -118,9 +118,9 @@ export const FACILITIES = {
 
 // Home pages of the generated languages (the Romanian home is index.html itself).
 export const HOME = {
-  ro: { title: 'Spotivity — Rezervări terenuri de sport', description: 'Găsește terenuri de fotbal, tenis, volei, baschet și tenis de picior. Alege orașul, consultă programul și rezervă online pe Spotivity.' },
-  hu: { title: 'Spotivity — Sportpálya-foglalás online', description: 'Foci-, kosárlabda-, tenisz-, röplabda- és lábteniszpályák. Válassz várost, nézd meg a szabad időpontokat, és foglalj online a Spotivityn.' },
-  en: { title: 'Spotivity — Book sports courts online', description: 'Football, basketball, tennis, volleyball and foot tennis courts. Choose your city, check the schedule and book online on Spotivity.' }
+  ro: { title: 'Spotivity — Terenuri și baze sportive, rezervare online', description: 'Găsește terenuri și baze sportive de fotbal, tenis, volei, baschet și tenis de picior. Alege orașul, vezi programul și rezervă online pe Spotivity.' },
+  hu: { title: 'Spotivity — Sportpályák és sportközpontok online', description: 'Foci-, kosárlabda-, tenisz-, röplabda- és lábteniszpályák és sportközpontok. Válassz várost, nézd meg a szabad időpontokat, és foglalj online.' },
+  en: { title: 'Spotivity — Sports courts and centres, book online', description: 'Football, basketball, tennis, volleyball and foot tennis courts and sports centres. Choose your city, check the schedule and book online.' }
 };
 
 // The general booking rules, true for every court (hourly slots, published
@@ -353,7 +353,7 @@ export const SHELL_TEXT = {
     'Meniu principal': 'Főmenü', 'Spotivity — pagina principală': 'Spotivity — főoldal', 'Fotografiile sporturilor': 'Sportfotók',
     'Rezervă un teren': 'Pálya foglalása', 'Vizualizare site': 'Oldal előnézete', 'Înapoi la administrare': 'Vissza az adminisztrációhoz',
     'Tenis de picior': 'Lábtenisz', 'Oprește schimbarea fotografiilor': 'Képváltás szüneteltetése', 'Urmărește-ne pe Instagram': 'Kövess minket az Instagramon',
-    'Caută rapid un teren': 'Gyors pályakereső', 'Alege sportul': 'Válassz sportot', 'Toate sporturile': 'Minden sport', 'Alege orașul': 'Válassz várost',
+    'Caută rapid un teren': 'Gyors pályakereső', 'Caută terenuri după sport și oraș': 'Pályák keresése sport és város szerint', 'Caută terenuri și baze sportive': 'Pályák és sportközpontok keresése', 'Caută teren sau bază': 'Pálya vagy sportközpont keresése', 'Teren, bază, sport sau oraș': 'Pálya, sportközpont, sport vagy város', 'Teren sau bază': 'Pálya vagy központ', 'Alege sportul': 'Válassz sportot', 'Toate sporturile': 'Minden sport', 'Alege orașul': 'Válassz várost',
     'Toate orașele': 'Minden város', 'Caută': 'Keresés', 'Limba site-ului': 'Az oldal nyelve', 'Limba': 'Nyelv', 'Ghiduri': 'Útmutatók', 'Sporturi': 'Sportok',
     'Toate sporturile și orașele': 'Minden sport és város', 'Descoperă': 'Felfedezés'
 ,
@@ -371,7 +371,7 @@ export const SHELL_TEXT = {
     'Meniu principal': 'Main menu', 'Spotivity — pagina principală': 'Spotivity — home page', 'Fotografiile sporturilor': 'Sport photos',
     'Rezervă un teren': 'Book a court', 'Vizualizare site': 'Site preview', 'Înapoi la administrare': 'Back to administration',
     'Tenis de picior': 'Foot tennis', 'Oprește schimbarea fotografiilor': 'Pause photo rotation', 'Urmărește-ne pe Instagram': 'Follow us on Instagram',
-    'Caută rapid un teren': 'Quick court search', 'Alege sportul': 'Choose a sport', 'Toate sporturile': 'All sports', 'Alege orașul': 'Choose a city',
+    'Caută rapid un teren': 'Quick court search', 'Caută terenuri după sport și oraș': 'Search courts by sport and city', 'Caută terenuri și baze sportive': 'Search courts and sports centres', 'Caută teren sau bază': 'Find a court or centre', 'Teren, bază, sport sau oraș': 'Court, centre, sport or city', 'Teren sau bază': 'Court or centre', 'Alege sportul': 'Choose a sport', 'Toate sporturile': 'All sports', 'Alege orașul': 'Choose a city',
     'Toate orașele': 'All cities', 'Caută': 'Search', 'Limba site-ului': 'Site language', 'Limba': 'Language', 'Ghiduri': 'Guides', 'Sporturi': 'Sports',
     'Toate sporturile și orașele': 'All sports and cities', 'Descoperă': 'Explore',
     'Vezi terenurile': 'Explore courts', 'Vezi terenurile — Fotbal': 'Explore courts — Football', 'Vezi terenurile — Baschet': 'Explore courts — Basketball',
