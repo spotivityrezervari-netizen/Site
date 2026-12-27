@@ -1615,6 +1615,11 @@ async function openProfile(page) {
     await superAdmin.locator('#modal-baze-admin').waitFor({state:'visible'});
     await superAdmin.locator(`[data-edit-base="${baseIds.a}"]`).waitFor();
     assert.equal(await superAdmin.locator('[data-edit-base]').count(),5);
+    // A background access check that finds changed data must not close the open dialog (it did, on a slow CI run).
+    await superAdmin.evaluate(async()=>{const rpc=db.rpc;db.rpc=async function(name,args){const result=await rpc.call(db,name,args);
+      return name==='get_admin_access'&&result.data?{...result,data:{...result.data,nume_admin:result.data.nume_admin+' '}}:result;};
+      try{await window.refreshSpotivityAdminAccess();}finally{db.rpc=rpc;}});
+    assert.equal(await superAdmin.locator('#modal-baze-admin').isVisible(),true,'the open dialog survives a background refresh');
     await superAdmin.locator(`[data-edit-base="${baseIds.a}"]`).click();
     assert.equal(await superAdmin.locator('#baza-descriere').inputValue(),unsafeDescription);
     assert.equal(await superAdmin.evaluate(()=>window.__baseXss),undefined);

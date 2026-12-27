@@ -453,6 +453,12 @@
             const nextSignature = JSON.stringify(next);
             const changed = nextSignature !== signature;
             const enteringOwner = !ownerView && !next.is_super;
+            // A background check must not redraw the panel under a superadmin's open dialog: redrawing
+            // closes it and loses what was typed. Their rights do not depend on these lists, so the next
+            // check applies the new data once the dialog is closed.
+            if (changed && !force && access?.is_super && next.is_super
+                && [...document.querySelectorAll('#base-admin-workspace .modal, #modal-baze-admin, #modal-creeaza-cont, #modal-cereri-baze-admin')]
+                    .some(modal => modal.style.display === 'flex' || modal.style.display === 'block')) return true;
             if (changed && quickMode) {
                 close();
                 adminContextKey = '';
