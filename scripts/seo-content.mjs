@@ -49,12 +49,23 @@ const courtsCount = (language, count) => language === 'hu' ? `${count} pálya` :
 export const LOCALES = { ro: 'ro_RO', hu: 'hu_HU', en: 'en_GB' };
 
 // Short interface words of the generated pages.
+// Readable dates for visitors. Own month names: the output must not depend on the ICU of the build machine.
+const MONTHS = {
+    ro: ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'],
+    hu: ['január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'],
+    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+};
+const longDate = (iso, language) => {
+    const [year, month, day] = iso.split('-').map(Number), name = MONTHS[language][month - 1];
+    return language === 'hu' ? `${year}. ${name} ${day}.` : `${day} ${name} ${year}`;
+};
+
 export const UI = {
   ro: {
     home: 'Acasă', sports: 'Sporturi', allCities: 'Toate orașele', city: 'Orașul', nearMe: 'Locația mea',
     dateTime: 'Alege data și ora', reserve: 'Verifică programul și rezervă', perHour: 'lei/oră',
     seeBase: 'Vezi programul bazei', courtsAt: name => `Terenuri la ${name}`, facilities: 'Facilități', gallery: 'Fotografii',
-    noCourts: 'Momentan nu sunt terenuri publicate.', priceNote: date => `Catalog public actualizat la ${date}. Tariful și disponibilitatea se verifică în formularul de rezervare.`,
+    noCourts: 'Momentan nu sunt terenuri publicate.', priceNote: date => `Catalog public actualizat la ${longDate(date, 'ro')}. Tariful și disponibilitatea se verifică în formularul de rezervare.`,
     noscript: 'Activează JavaScript pentru programul actualizat și rezervarea unui teren.', breadcrumb: 'Navigare', related: 'Pagini apropiate',
     otherSports: 'Alte sporturi', byCity: sport => `${capital(noun(sport, 'ro'))} pe orașe`, inOtherCities: sport => `${capital(noun(sport, 'ro'))} în alte orașe`,
     sportsInCity: city => `Sporturi în ${city}`, basesInCity: city => `Baze sportive în ${city}`, faq: 'Întrebări frecvente',
@@ -70,7 +81,7 @@ export const UI = {
     home: 'Főoldal', sports: 'Sportok', allCities: 'Minden város', city: 'Város', nearMe: 'Saját helyzetem',
     dateTime: 'Dátum és időpont', reserve: 'Időpontok és foglalás', perHour: 'lej/óra',
     seeBase: 'A sportközpont időpontjai', courtsAt: name => `Pályák – ${name}`, facilities: 'Szolgáltatások', gallery: 'Fotók',
-    noCourts: 'Jelenleg nincs közzétett pálya.', priceNote: date => `A nyilvános katalógus frissítve: ${date}. Az árat és a szabad időpontokat a foglalási űrlap ellenőrzi.`,
+    noCourts: 'Jelenleg nincs közzétett pálya.', priceNote: date => `A nyilvános katalógus frissítve: ${longDate(date, 'hu')}. Az árat és a szabad időpontokat a foglalási űrlap ellenőrzi.`,
     noscript: 'A friss időpontokhoz és a foglaláshoz kapcsold be a JavaScriptet.', breadcrumb: 'Navigáció', related: 'Kapcsolódó oldalak',
     otherSports: 'További sportok', byCity: sport => `${capital(noun(sport, 'hu'))} városok szerint`, inOtherCities: sport => `${capital(noun(sport, 'hu'))} más városokban`,
     sportsInCity: city => `Sportok – ${city}`, basesInCity: city => `Sportközpontok – ${city}`, faq: 'Gyakori kérdések',
@@ -86,7 +97,7 @@ export const UI = {
     home: 'Home', sports: 'Sports', allCities: 'All cities', city: 'City', nearMe: 'Near me',
     dateTime: 'Choose date and time', reserve: 'Check times and book', perHour: 'RON/hour',
     seeBase: 'See the centre’s schedule', courtsAt: name => `Courts at ${name}`, facilities: 'Facilities', gallery: 'Photos',
-    noCourts: 'No courts have been published yet.', priceNote: date => `Public catalogue updated on ${date}. Prices and availability are checked in the booking form.`,
+    noCourts: 'No courts have been published yet.', priceNote: date => `Public catalogue updated on ${longDate(date, 'en')}. Prices and availability are checked in the booking form.`,
     noscript: 'Turn on JavaScript to see the live schedule and book a court.', breadcrumb: 'Breadcrumb', related: 'Related pages',
     otherSports: 'Other sports', byCity: sport => `${capital(noun(sport, 'en'))} by city`, inOtherCities: sport => `${capital(noun(sport, 'en'))} in other cities`,
     sportsInCity: city => `Sports in ${city}`, basesInCity: city => `Sports centres in ${city}`, faq: 'Frequently asked questions',

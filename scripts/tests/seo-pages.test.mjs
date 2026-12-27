@@ -135,7 +135,7 @@ test('base and court profiles show photos, facilities, gallery, description and 
   assert.ok(hungarian.includes('<li data-facility="vestiare">Öltözők</li>') || hungarian.includes('data-facility="vestiare"'));
   for (const html of [base, court, hungarian]) {
     assert.equal((html.match(/<h1\b/g) || []).length, 1);
-    assert.ok(html.includes(GENERATED_MARKER) && html.includes('2026-11-09'));
+    assert.ok(html.includes(GENERATED_MARKER) && /9 (noiembrie|November) 2026|2026\. november 9\./.test(html));
     assert.doesNotMatch(html, /<base\b|\son\w+\s*=/i);
   }
   const index = generated.get('js/seo-route-index.js');

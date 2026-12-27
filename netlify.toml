@@ -3,6 +3,19 @@
   publish = "dist"
   command = "node scripts/netlify-build.mjs"
 
+# One public address: the default Netlify host answers with a 301 to spotivity.ro.
+[[redirects]]
+  from = "https://luxury-flan-0eecf9.netlify.app/*"
+  to = "https://spotivity.ro/:splat"
+  status = 301
+  force = true
+
+# Browsers and search engines ask for /favicon.ico even when a page links an icon.
+[[redirects]]
+  from = "/favicon.ico"
+  to = "/assets/imagini/spotivity-96.png"
+  status = 200
+
 # Speed: lets /.netlify/images resize the photos stored in Supabase
 # (js/security.js -> window.spotivityPhotoUrl). Public buckets only.
 [images]

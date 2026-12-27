@@ -11,7 +11,7 @@ const ENTRY = '22222222-3333-4444-8555-666666666666';
 const entry = {id: ENTRY, court_id: '7', court_name: 'Teren <b>2</b>', sport: 'Tenis', base_name: 'Baza <i>A</i>', city: 'Cluj',
  day: '2030-01-05', hour: '18:00', starts_at: '2030-01-05T16:00:00+00:00', status: 'waiting', waiting: 3, available: false};
 
-const page$ = async (browser, {supported = true} = {}) => {
+const page$ = async (browser, {supported = true, user = null} = {}) => {
  const page = await browser.newPage(), errors = [];
  page.on('pageerror', error => errors.push(error.message));
  page.on('dialog', dialog => dialog.accept());
@@ -24,7 +24,7 @@ const page$ = async (browser, {supported = true} = {}) => {
    <button class="btn-ora ocupat trecut" disabled>12:00 (Trecut)</button></div><p id="nota"></p></div>
   <button id="btn-lista-asteptare" type="button" hidden>Lista de așteptare</button></body></html>`}));
  await page.goto('https://waitlist.example.test/');
- await page.evaluate(({entry, supported}) => {
+ await page.evaluate(({entry, supported, user}) => {
   window.dict = {ro: {ocupat: 'Ocupat'}}; window.lang = 'ro';
   window.calls = []; window.responses = {my_booking_waitlist: [], join_booking_waitlist: {...entry, waiting: 2}, leave_booking_waitlist: {status: 'left'}};
   window.db = {rpc: async (name, args, options) => {
@@ -39,14 +39,14 @@ const page$ = async (browser, {supported = true} = {}) => {
   }};
   window.opened = [];
   window.openCourtReservation = async (court, options) => { window.opened.push({court, options}); return true; };
- }, {entry, supported});
+ }, {entry, supported, user});
  await page.addScriptTag({content: source});
- await page.evaluate(() => {
-  window.ctx = {db: window.db, state: {user: null}};
+ await page.evaluate(user => {
+  window.ctx = {db: window.db, state: {user}};
   window.waitlist = window.SpotivityModules.bookingWaitlist(window.ctx); window.waitlist.mount();
   window.decorate = () => window.waitlist.decorate({container: document.getElementById('container-ore'), courtId: '7', day: '2030-01-05',
    hours: ['18:00', '19:00'], note: text => { document.getElementById('nota').textContent = text; }, isCurrent: () => true});
- });
+ }, user);
  return {page, errors};
 };
 
@@ -55,13 +55,21 @@ const page$ = async (browser, {supported = true} = {}) => {
  try {
   // Before migration 059 is live nothing changes: booked hours stay disabled, no account button.
   {
-   const {page, errors} = await page$(browser, {supported: false});
+   const {page, errors} = await page$(browser, {supported: false, user: {id: 'u1'}});
    await page.evaluate(() => window.decorate());
    assert.deepEqual(await page.$$eval('.btn-ora.ocupat', nodes => nodes.map(node => node.disabled)), [true, true, true]);
    assert.equal(await page.$eval('#btn-lista-asteptare', node => node.hidden), true);
    assert.equal(await page.evaluate(() => window.calls.filter(call => call.name === 'my_booking_waitlist').length), 1, 'probed once');
    assert.deepEqual(errors, []);
    await page.close();
+  }
+
+  // A visitor never calls the account-only RPC (no 401 in the console).
+  {
+   const {page: visitor} = await page$(browser);
+   await visitor.evaluate(() => window.waitlist.isSupported());
+   assert.equal(await visitor.evaluate(() => window.calls.filter(call => call.name === 'my_booking_waitlist').length), 0, 'no probe for visitors');
+   await visitor.close();
   }
 
   const {page, errors} = await page$(browser);

@@ -61,6 +61,9 @@
         // the booked hours then stay exactly as before. Visitors get "permission denied".
         function isSupported() {
             if (supported !== null) return Promise.resolve(supported);
+            // Visitors may not call the RPC: asking would only log a 401 on every page.
+            // The list is live (059), so they get the toggles, which ask them to sign in.
+            if (!state.user) return Promise.resolve(true);
             // Positive detection only: an answer, or "permission denied" for a visitor (the
             // function exists but is for accounts). Any other error keeps the old behaviour.
             probe ||= db.rpc('my_booking_waitlist', {}, { get: true }).then(({ error }) => {
