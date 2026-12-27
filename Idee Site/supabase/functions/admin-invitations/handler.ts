@@ -32,15 +32,23 @@ function base64url(bytes: Uint8Array): string {
   let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function parseInput(raw: unknown): { email: string; name: string; courtIds: string[] } {
+const BASE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Either a list of courts or a whole base (062): never both.
+function parseInput(raw: unknown): { email: string; name: string; courtIds: string[]; baseId?: string } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid();
   const input = raw as Json;
-  if (Object.keys(input).some(key => !['email', 'name', 'court_ids'].includes(key))) throw invalid();
-  if (typeof input.email !== 'string' || typeof input.name !== 'string' || !Array.isArray(input.court_ids)) throw invalid();
+  if (Object.keys(input).some(key => !['email', 'name', 'court_ids', 'base_id'].includes(key))) throw invalid();
+  if (typeof input.email !== 'string' || typeof input.name !== 'string') throw invalid();
+  const wholeBase = input.base_id !== undefined;
+  if (wholeBase ? input.court_ids !== undefined : !Array.isArray(input.court_ids)) throw invalid();
   const email = input.email.trim().toLowerCase();
   if (email.length < 3 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('Adresa de email nu este validă.');
   const name = input.name.trim();
   if ([...name].length < 2 || [...name].length > 120 || CONTROL.test(name)) throw invalid('Completează numele (2–120 caractere).');
+  if (wholeBase) {
+    if (typeof input.base_id !== 'string' || !BASE_ID.test(input.base_id)) throw invalid('Alege baza sportivă.');
+    return { email, name, courtIds: [], baseId: input.base_id };
+  }
   const courtIds = [...new Set(input.court_ids.map((id: unknown) => typeof id === 'number' && Number.isSafeInteger(id) ? String(id) : id))];
   if (courtIds.length < 1 || courtIds.length > 50 || courtIds.some(id => typeof id !== 'string' || !COURT_ID.test(id))) throw invalid('Alege cel puțin un teren.');
   return { email, name, courtIds: courtIds as string[] };
@@ -54,6 +62,8 @@ function databaseError(status: number, data: Json): ApiError {
   if (/already_superadmin/.test(message)) return invalid('Această adresă aparține deja unui superadmin.');
   if (/invalid_email/.test(message)) return invalid('Adresa de email nu este validă.');
   if (/invalid_name/.test(message)) return invalid('Completează numele (2–120 caractere).');
+  if (/base_without_courts/.test(message)) return invalid('Baza nu are încă niciun teren. Adaugă un teren, apoi invită administratorul.');
+  if (/invalid_base/.test(message)) return invalid('Baza nu mai există. Reîncarcă lista.');
   if (/invalid_courts/.test(message)) return invalid('Unul dintre terenuri nu mai există. Reîncarcă lista.');
   if (status >= 500) return unavailable();
   return invalid('Invitația nu a putut fi creată.');
@@ -72,7 +82,7 @@ export function createHandler(config: Config, dependencies: Dependencies = {}) {
   async function sendMail(invitation: Json, url: string): Promise<boolean> {
     if (!config.resendKey) return false;
     try {
-      const mail = renderAdminInvitationMail({ email: invitation.email, name: invitation.name, courts: invitation.courts, url, expiresAt: invitation.expires_at });
+      const mail = renderAdminInvitationMail({ email: invitation.email, name: invitation.name, courts: invitation.courts, baseName: invitation.base_name, url, expiresAt: invitation.expires_at });
       const response = await timed('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${config.resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `admin-invitation-${invitation.id}` },
@@ -104,10 +114,12 @@ export function createHandler(config: Config, dependencies: Dependencies = {}) {
       const tokenHash = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
       let response: Response;
       try {
-        response = await timed(`${base}/rest/v1/rpc/admin_create_invitation`, {
+        const rpc = input.baseId ? 'admin_create_base_invitation' : 'admin_create_invitation';
+        const scope = input.baseId ? { p_base_id: input.baseId } : { p_court_ids: input.courtIds };
+        response = await timed(`${base}/rest/v1/rpc/${rpc}`, {
           method: 'POST',
           headers: { apikey: config.anonKey, Authorization: authorization, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ p_email: input.email, p_name: input.name, p_court_ids: input.courtIds, p_token_hash: tokenHash }),
+          body: JSON.stringify({ p_email: input.email, p_name: input.name, ...scope, p_token_hash: tokenHash }),
         }, 20000);
       } catch { throw unavailable(); }
       let data: Json; try { data = await response.json(); } catch { throw unavailable(); }
@@ -118,7 +130,7 @@ export function createHandler(config: Config, dependencies: Dependencies = {}) {
       const sent = await sendMail(data, link);
       // The link is shown to the superadmin only when the email could not be
       // sent, so they can deliver it another way. Otherwise it stays in the mailbox.
-      return reply({ invitation: { id: data.id, email: data.email, name: data.name, courts: data.courts, expires_at: data.expires_at }, email_sent: sent, ...(sent ? {} : { link }) });
+      return reply({ invitation: { id: data.id, email: data.email, name: data.name, courts: data.courts, expires_at: data.expires_at, ...(data.base_name ? { base_name: data.base_name } : {}) }, email_sent: sent, ...(sent ? {} : { link }) });
     } catch (error) {
       if (error instanceof ApiError) return reply({ error: error.message, code: error.code }, error.status);
       return reply({ error: 'Serviciul nu este disponibil momentan. Încearcă din nou.', code: 'service_unavailable' }, 503);

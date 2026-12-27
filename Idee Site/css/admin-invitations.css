@@ -46,3 +46,8 @@
 .admin-mfa-code { width: 100%; box-sizing: border-box; font-size: 24px; letter-spacing: 8px; text-align: center; font-family: ui-monospace, Consolas, monospace; }
 .admin-mfa-note { font-size: 13px; color: #b8c2b4; }
 .admin-mfa-profile-button { margin-top: 10px; }
+
+/* 27.12.2026: whole-base choice and share buttons. */
+#modal-creeaza-cont [hidden], #admin-baza-invite-section[hidden] { display: none !important; }
+#admin-invite-base { width: 100%; box-sizing: border-box; min-height: 48px; margin: 6px 0 4px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .2); background: #111; color: #fff; font: inherit; }
+.admin-invite-link .admin-invite-share { flex: 0 0 auto; width: auto; display: inline-flex; align-items: center; text-decoration: none; box-sizing: border-box; }

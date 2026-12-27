@@ -3,7 +3,7 @@ import { isMailAddress } from './email-address.ts';
 import { TRANSACTIONAL_SUPPORT_EMAIL } from './transactional-mail.ts';
 
 export type AdminInvitationMailInput = {
-  email: string; name: string; courts: readonly string[]; url: string; expiresAt: string;
+  email: string; name: string; courts: readonly string[]; baseName?: string; url: string; expiresAt: string;
 };
 export type RenderedAdminInvitationMail = { to: string; subject: string; html: string; text: string };
 
@@ -39,7 +39,10 @@ export function renderAdminInvitationMail(input: AdminInvitationMailInput): Rend
   const subject = 'Invitație: administrator pe Spotivity';
   const title = 'Ai fost invitat ca administrator';
   const greeting = firstName ? `Salut, ${firstName}!` : 'Salut!';
-  const intro = 'Echipa Spotivity te-a invitat să administrezi următoarele terenuri:';
+  const baseName = line(input.baseName).slice(0, 160);
+  const intro = baseName
+    ? `Echipa Spotivity te-a invitat să administrezi baza „${baseName}”: toate terenurile ei, inclusiv cele adăugate ulterior. Terenurile de acum:`
+    : 'Echipa Spotivity te-a invitat să administrezi următoarele terenuri:';
   const steps = [
     `Deschide linkul de mai jos și conectează-te sau creează un cont cu adresa ${input.email}.`,
     'Confirmă invitația.',

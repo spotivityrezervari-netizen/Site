@@ -11,6 +11,14 @@ Scris pe 30.11.2026, la cererea proprietarului: un mod profesionist, ușor și s
 
 Nimeni nu mai trebuie să intre în Supabase pentru a crea un administrator.
 
+## Administrator de bază și pași mai scurți (062, 27.12.2026)
+
+- **Toată baza:** în „Ce va administra” alegi baza, sau din **Setări bază → Invită administrator** (baza e deja aleasă). Primește toate terenurile ei, inclusiv cele adăugate sau mutate în bază ulterior. Poate edita și descrierea și fotografiile bazei.
+- **Trimitere:** fără `RESEND_API_KEY`, lângă link apar **WhatsApp**, **SMS** și **Copiază**.
+- **Retrimite:** pentru invitațiile în așteptare sau expirate (creează un link nou; cel vechi se anulează).
+- **Revocare:** „Revocă accesul” șterge și calitatea de administrator de bază.
+- **Ordinea la instalare:** migrarea `062_base_administrators.sql`, apoi funcția `admin-invitations`, apoi site-ul. Revenire: `rollback/062_revert.sql`.
+
 ## De ce e sigur
 
 | Regulă | Unde e impusă |

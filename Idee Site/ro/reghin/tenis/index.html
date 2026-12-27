@@ -62,7 +62,7 @@
     <script src="../../../js/booking-waitlist.js?v=3" defer></script>
     <script src="../../../js/public-navigation.js?v=7" defer></script>
     <script src="../../../js/email-links.js?v=8" defer></script>
-    <script src="../../../js/admin-invitation-accept.js?v=1" defer></script>
+    <script src="../../../js/admin-invitation-accept.js?v=2" defer></script>
     <script src="../../../js/app.js?v=36" defer></script>
     <!-- Administration uses its own live session context inside index. -->
     <script src="../../../js/modules/admin-core.js?v=5" defer></script>
@@ -70,14 +70,14 @@
     <script src="../../../js/modules/admin-schedule.js?v=7" defer></script>
     <script src="../../../js/modules/admin-bookings.js?v=4" defer></script>
     <script src="../../../js/modules/admin-courts.js?v=8" defer></script>
-    <script src="../../../js/modules/admin-allocations.js?v=4" defer></script>
+    <script src="../../../js/modules/admin-allocations.js?v=5" defer></script>
     <script src="../../../js/modules/admin-history.js?v=8" defer></script>
     <script src="../../../js/modules/admin-chat.js?v=4" defer></script>
     <script src="../../../js/modules/admin-court-view.js?v=9" defer></script>
     <script src="../../../js/admin.js?v=27" defer></script>
     <script src="../../../js/base-avatar-editor.js?v=4" defer></script>
     <script src="../../../js/base-gallery-editor.js?v=1" defer></script>
-    <script src="../../../js/admin-baze.js?v=10" defer></script>
+    <script src="../../../js/admin-baze.js?v=11" defer></script>
     <script src="../../../js/owner-home.js?v=18" defer></script>
     <script src="../../../js/owner-court-create.js?v=7" defer></script>
     <script src="../../../js/admin-mfa.js?v=1" defer></script>
@@ -115,7 +115,7 @@
     <link rel="stylesheet" href="../../../css/design-background.css?v=67">
     <script src="../../../js/admin-announcements.js?v=4" defer></script>
     <link rel="stylesheet" href="../../../css/admin-accounts.css?v=5">
-    <link rel="stylesheet" href="../../../css/admin-invitations.css?v=1">
+    <link rel="stylesheet" href="../../../css/admin-invitations.css?v=2">
     <script src="../../../js/account-deletion.js?v=2" defer></script>
     <script src="../../../js/admin-analytics.js?v=7" defer></script>
     <link rel="stylesheet" href="../../../css/home-menu.css?v=1">
@@ -859,6 +859,10 @@
             <form id="admin-invite-form" class="formular-auth admin-invite-form" novalidate>
                 <div class="grup-input"><label for="super-nume">Nume</label><input type="text" id="super-nume" maxlength="120" autocomplete="off"></div>
                 <div class="grup-input"><label for="super-email">Adresă de email</label><input type="email" id="super-email" maxlength="254" autocomplete="off"></div>
+                <div class="grup-input">
+                    <label for="admin-invite-base">Ce va administra</label>
+                    <select id="admin-invite-base"><option value="">Doar terenurile bifate mai jos</option></select>
+                </div>
                 <fieldset class="grup-input admin-invite-courts">
                     <legend>Terenurile pe care le va administra</legend>
                     <div id="container-checkbox-terenuri" class="admin-invite-court-list"></div>
@@ -868,6 +872,8 @@
                 <div id="admin-invite-link" class="admin-invite-link" hidden>
                     <input type="text" id="admin-invite-link-value" readonly aria-label="Link de invitație">
                     <button type="button" id="admin-invite-copy" class="btn-cont">Copiază linkul</button>
+                    <a id="admin-invite-whatsapp" class="btn-cont admin-invite-share" target="_blank" rel="noopener noreferrer">Trimite pe WhatsApp</a>
+                    <a id="admin-invite-sms" class="btn-cont admin-invite-share">Trimite SMS</a>
                 </div>
             </form>
             <h3 class="admin-invite-subtitle">Invitații</h3>
@@ -949,6 +955,7 @@
                 </fieldset>
                 <fieldset id="admin-baza-terenuri-section"><legend>Terenurile bazei</legend><p class="admin-baze-help">Bifează terenurile pe care le adaugi în această bază. Debifează pentru a le scoate. Pentru a muta un teren din altă bază, scoate-l mai întâi de acolo.</p><div id="baza-terenuri" class="admin-baza-options"></div></fieldset>
                 <fieldset id="admin-baza-admini-section"><legend>Cine poate edita descrierea și fotografiile</legend><p class="admin-baze-help">Superadminii au deja acces. Permisiunea de aici permite editarea descrierii și a fotografiei bazei; accesul la terenuri se stabilește separat.</p><div id="baza-admini" class="admin-baza-options"></div></fieldset>
+                <div id="admin-baza-invite-section" hidden><p class="admin-baze-help">Invită un administrator pentru toată baza: primește toate terenurile ei, inclusiv cele adăugate ulterior.</p><button type="button" id="btn-baza-invita-admin" class="btn-cont">Invită administrator</button></div>
                 <button type="submit" id="btn-salveaza-baza" class="buton-rezervare">Salvează baza</button>
             </form>
         </section>

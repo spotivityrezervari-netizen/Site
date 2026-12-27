@@ -198,6 +198,8 @@
         renderFacilities(base);
         for (const field of ['baza-nume', 'baza-oras', 'baza-activa']) byId(field).disabled = !role.isSuper;
         for (const section of ['admin-baza-structura', 'admin-baza-terenuri-section', 'admin-baza-admini-section']) byId(section).hidden = !role.isSuper;
+        const invite = byId('admin-baza-invite-section');
+        if (invite) invite.hidden = !role.isSuper || !base;
         byId('baza-terenuri').replaceChildren();
         byId('baza-admini').replaceChildren();
         if (role.isSuper) {
@@ -337,6 +339,12 @@
         byId('btn-baza-noua').addEventListener('click', () => showEditor(null));
         byId('btn-inapoi-baze').addEventListener('click', () => { showDirectory(); status(''); refresh(); });
         byId('btn-inchide-baze-admin').addEventListener('click', close);
+        byId('btn-baza-invita-admin')?.addEventListener('click', () => {
+            const baseId = editingId;
+            if (!baseId || !role?.isSuper || saving || photosSaving()) return;
+            close();
+            window.openSpotivityBaseInvitation?.(baseId);
+        });
         byId('admin-baza-form').addEventListener('submit', save);
         mediaEditors.forEach(editor => editor.mount());
         byId('admin-baze-list').addEventListener('click', event => {

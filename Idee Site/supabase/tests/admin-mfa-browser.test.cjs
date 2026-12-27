@@ -120,7 +120,7 @@ test('signed out: the invitation waits for sign-in; a mismatched account is told
     const page = await fixture(t, {session: null, hash: '#admin-invite=' + TOKEN,
         preview: {status: 'pending', email_hint: 'n**@example.test', courts: ['Court A'], expires_at: '2099-01-01T10:00:00Z'},
         accept: {data: null, error: {message: 'email_mismatch', details: 'n**@example.test'}}});
-    await page.locator('#modal-admin-invitation button', {hasText: 'Conectează-te'}).click();
+    await page.locator('#modal-admin-invitation button', {hasText: 'Cu email și parolă'}).click();
     assert.equal(await page.locator('#modal-auth').isVisible(), true);
     assert.ok(JSON.parse(await page.evaluate(() => localStorage.getItem('spotivity.admin-invite'))).token === TOKEN, 'Kept for after sign-in / email confirmation');
 });

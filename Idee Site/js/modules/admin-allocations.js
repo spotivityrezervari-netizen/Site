@@ -40,7 +40,44 @@
         };
         const hideLink = () => {
             const box = byId('admin-invite-link');
-            if (box) { box.hidden = true; byId('admin-invite-link-value').value = ''; }
+            if (!box) return;
+            box.hidden = true; byId('admin-invite-link-value').value = '';
+            byId('admin-invite-whatsapp')?.removeAttribute('href'); byId('admin-invite-sms')?.removeAttribute('href');
+        };
+        // The link goes only into the address the superadmin then chooses in WhatsApp or SMS.
+        const showLink = link => {
+            byId('admin-invite-link-value').value = link;
+            const message = encodeURIComponent(`Invitație de administrator Spotivity (valabilă 72 de ore, doar pentru tine): ${link}`);
+            byId('admin-invite-whatsapp')?.setAttribute('href', `https://wa.me/?text=${message}`);
+            byId('admin-invite-sms')?.setAttribute('href', `sms:?&body=${message}`);
+            byId('admin-invite-link').hidden = false;
+        };
+        const baseSelect = () => byId('admin-invite-base');
+        function syncScope() {
+            const courts = document.querySelector('#modal-creeaza-cont .admin-invite-courts');
+            if (courts) courts.hidden = !!baseSelect()?.value;
+        }
+        async function loadBases(selected) {
+            const select = baseSelect();
+            if (!select) return;
+            const authRequest = state.authGeneration;
+            const { data, error } = await window.spotivityReadAllRows(() => db.from('baze_sportive').select('id,nume,oras').order('nume').order('id'));
+            if (error || authRequest !== state.authGeneration) return;
+            const wanted = selected ?? select.value;
+            select.replaceChildren(el('option', { value: '', text: 'Doar terenurile bifate mai jos' }),
+                ...(data || []).map(base => el('option', { value: base.id, text: `Toată baza ${base.nume} (${base.oras || '—'})` })));
+            select.value = (data || []).some(base => base.id === wanted) ? wanted : '';
+            syncScope();
+        }
+        // "Invită administrator" from the settings of one base.
+        window.openSpotivityBaseInvitation = async baseId => {
+            const modal = byId('modal-creeaza-cont');
+            if (!state.account?.is_super || !modal) return;
+            status(''); hideLink();
+            modal.style.display = 'flex';
+            window.syncSpotivityModalScroll?.();
+            await loadBases(baseId);
+            byId('super-nume')?.focus();
         };
 
         window.addEventListener('spotivity:admin-clear', () => {
@@ -48,6 +85,8 @@
             const button = byId('creeaza-supervisor-btn');
             if (button) { button.textContent = 'Trimite invitația'; button.disabled = false; }
             status(''); hideLink();
+            baseSelect()?.replaceChildren(el('option', { value: '', text: 'Doar terenurile bifate mai jos' }));
+            syncScope();
             for (const id of ['admin-invite-list', 'admin-list', 'admin-audit-list']) byId(id)?.replaceChildren();
         });
 
@@ -125,13 +164,17 @@
                 const row = el('div', { class: `admin-invite-row admin-invite-${item.status}` }, [
                     el('div', { class: 'admin-invite-main' }, [
                         el('strong', { text: `${item.name} · ${item.email}` }),
-                        el('span', { text: (item.courts || []).join(', ') || '—' }),
+                        el('span', { text: item.base_name ? `Toată baza ${item.base_name}` : (item.courts || []).join(', ') || '—' }),
                         el('span', { class: 'admin-invite-meta', text: `${STATUS[item.status] || item.status} · trimisă ${when(item.created_at)}${item.status === 'pending' ? ` · expiră ${when(item.expires_at)}` : ''}` })])]);
                 if (item.status === 'pending') row.append(confirmButton('Anulează', 'Confirmă anularea', async () => {
                     try { await rpc('admin_revoke_invitation', { p_id: item.id }); status(`Invitația pentru ${item.email} a fost anulată.`); }
                     catch { status('Invitația nu a putut fi anulată.', true); }
                     await loadLists();
                 }));
+                if (item.status === 'pending' || item.status === 'expired') row.append(confirmButton('Retrimite', 'Confirmă retrimiterea', () => submitInvitation({
+                    name: item.name, email: item.email,
+                    ...(item.base_id ? { base_id: item.base_id } : { court_ids: item.court_ids || [] })
+                })));
                 return row;
             }));
         }
@@ -142,6 +185,7 @@
                     el('div', { class: 'admin-invite-main' }, [
                         el('strong', { text: `${item.name || '—'} · ${item.email}${item.is_me ? ' (tu)' : ''}` }),
                         el('span', { text: item.is_super ? 'Superadmin · toate terenurile' : (item.courts || []).join(', ') || 'Fără terenuri' }),
+                        ...(item.full_bases?.length ? [el('span', { class: 'admin-invite-meta', text: `Administrator de bază: ${item.full_bases.join(', ')}` })] : []),
                         el('span', { class: `admin-invite-meta ${item.mfa_enrolled ? 'admin-mfa-on' : 'admin-mfa-off'}`,
                             text: `${item.mfa_enrolled ? 'Verificare în doi pași activă' : 'Verificare în doi pași NEACTIVATĂ'} · ultima conectare ${when(item.last_sign_in_at)}` })])]);
                 if (!item.is_super && !item.is_me) {
@@ -174,14 +218,21 @@
         async function sendInvitation(event) {
             event?.preventDefault();
             if (!state.account?.is_super || pending) return;
-            const button = byId('creeaza-supervisor-btn');
             const name = byId('super-nume').value.trim();
             const email = byId('super-email').value.trim().toLowerCase();
+            const baseId = baseSelect()?.value || '';
             const courtIds = Array.from(document.querySelectorAll('#container-checkbox-terenuri .check-teren-alocat:checked'), node => node.value);
             hideLink();
             if (name.length < 2) return status('Completează numele administratorului.', true);
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return status('Adresa de email nu este validă.', true);
-            if (!courtIds.length) return status('Bifează cel puțin un teren.', true);
+            if (!baseId && !courtIds.length) return status('Bifează cel puțin un teren sau alege o bază.', true);
+            await submitInvitation({ email, name, ...(baseId ? { base_id: baseId } : { court_ids: courtIds }) }, true);
+        }
+
+        async function submitInvitation(invitation, fromForm = false) {
+            if (!state.account?.is_super || pending) return;
+            const button = byId('creeaza-supervisor-btn');
+            hideLink();
             const request = { generation: state.authGeneration };
             pending = request;
             button.disabled = true; button.textContent = 'Se trimite…'; status('');
@@ -192,7 +243,7 @@
                 const response = await fetch(`${supabaseUrl}/functions/v1/admin-invitations`, {
                     method: 'POST',
                     headers: { Authorization: `Bearer ${session.access_token}`, apikey: supabaseKey, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, name, court_ids: courtIds })
+                    body: JSON.stringify(invitation)
                 });
                 let result = {};
                 try { result = await response.json(); } catch { /* handled below */ }
@@ -202,14 +253,15 @@
                     else status(result.error || 'Invitația nu a putut fi trimisă. Încearcă din nou.', true);
                     return;
                 }
-                byId('super-nume').value = ''; byId('super-email').value = '';
-                document.querySelectorAll('#container-checkbox-terenuri input:checked').forEach(node => { node.checked = false; });
+                if (fromForm) {
+                    byId('super-nume').value = ''; byId('super-email').value = '';
+                    document.querySelectorAll('#container-checkbox-terenuri input:checked').forEach(node => { node.checked = false; });
+                }
                 if (result.email_sent) {
                     status(`Invitația a fost trimisă la ${result.invitation.email}. Expiră în 72 de ore.`);
                 } else if (typeof result.link === 'string') {
-                    status(`Emailul nu a putut fi trimis. Copiază linkul de mai jos și trimite-l personal doar lui ${result.invitation.email}. Nu va mai fi afișat.`, true);
-                    byId('admin-invite-link-value').value = result.link;
-                    byId('admin-invite-link').hidden = false;
+                    status(`Emailul nu a putut fi trimis. Trimite linkul de mai jos doar lui ${result.invitation.email} (WhatsApp, SMS sau copiere). Nu va mai fi afișat.`, true);
+                    showLink(result.link);
                 }
                 await loadLists();
             } catch {
@@ -222,6 +274,7 @@
         // The factory runs from admin.js inside DOMContentLoaded: bind now.
         {
             byId('admin-invite-form')?.addEventListener('submit', sendInvitation);
+            baseSelect()?.addEventListener('change', syncScope);
             byId('admin-invite-copy')?.addEventListener('click', async () => {
                 const input = byId('admin-invite-link-value');
                 try { await navigator.clipboard.writeText(input.value); status('Linkul a fost copiat.'); }
@@ -229,7 +282,7 @@
             });
             const modal = byId('modal-creeaza-cont');
             if (modal) new MutationObserver(() => {
-                if (modal.style.display === 'flex' && state.account?.is_super) loadLists();
+                if (modal.style.display === 'flex' && state.account?.is_super) { loadBases(); loadLists(); }
             }).observe(modal, { attributes: true, attributeFilter: ['style'] });
         }
         window.addEventListener('spotivity:admin-mfa-verified', () => {

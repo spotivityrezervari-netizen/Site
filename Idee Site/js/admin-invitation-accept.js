@@ -123,6 +123,24 @@
         }
     }
 
+    // Opens the usual sign-in window; for Google, presses its button once it is ready.
+    function openSignIn(google) {
+        close();
+        const auth = document.getElementById('modal-auth');
+        if (!auth) return;
+        auth.style.display = 'flex';
+        window.syncSpotivityModalScroll?.();
+        if (!google) { auth.querySelector('input')?.focus(); return; }
+        const started = Date.now();
+        const press = () => {
+            if (auth.style.display !== 'flex') return;
+            const button = document.getElementById('btn-google-login');
+            if (button && !button.disabled && !button.closest('[hidden]')) button.click();
+            else if (Date.now() - started < 6000) setTimeout(press, 150);
+        };
+        press();
+    }
+
     async function show() {
         const token = stored();
         if (!token || busy) return;
@@ -142,7 +160,9 @@
             const view = shell();
             const courts = Array.isArray(preview.courts) ? preview.courts : [];
             view.body.append(
-                el('p', { text: 'Ai fost invitat să administrezi pe Spotivity:' }),
+                el('p', { text: preview.base_name
+                    ? `Ai fost invitat să administrezi baza „${preview.base_name}” pe Spotivity: toate terenurile ei, inclusiv cele adăugate ulterior.`
+                    : 'Ai fost invitat să administrezi pe Spotivity:' }),
                 el('ul', { class: 'admin-invitation-courts' }, courts.map(name => el('li', { text: String(name) }))),
                 el('p', { text: `Invitația este pentru adresa ${preview.email_hint || ''} și expiră pe ${expiry(preview.expires_at)}.` }));
             const session = sessionData?.session;
@@ -151,12 +171,12 @@
                 action(view, 'Acceptă invitația', () => accept(token, view), true);
                 action(view, 'Nu acum', () => { forget(); close(); });
             } else {
-                view.body.append(el('p', { text: 'Conectează-te sau creează un cont cu adresa invitată. Dacă îți creezi cont nou, confirmă emailul, apoi revino pe site: invitația te așteaptă.' }));
-                action(view, 'Conectează-te / Creează cont', () => {
-                    close();
-                    const auth = document.getElementById('modal-auth');
-                    if (auth) { auth.style.display = 'flex'; window.syncSpotivityModalScroll?.(); auth.querySelector('input')?.focus(); }
-                }, true);
+                view.body.append(el('ol', { class: 'admin-mfa-steps' }, [
+                    el('li', { text: 'Intră cu adresa invitată. Cu Google este cel mai rapid: nu alegi parolă și nu confirmi emailul.' }),
+                    el('li', { text: 'Apasă „Acceptă invitația”.' }),
+                    el('li', { text: 'Activează verificarea în doi pași cu o aplicație de autentificare de pe telefon.' })]));
+                action(view, 'Continuă cu Google', () => { openSignIn(true); }, true);
+                action(view, 'Cu email și parolă', () => { openSignIn(false); });
                 action(view, 'Nu acum', () => { forget(); close(); });
             }
         } finally { busy = false; }

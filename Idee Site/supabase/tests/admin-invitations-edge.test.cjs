@@ -110,3 +110,26 @@ test('admin-invitations edge function', async t => {
       assert.throws(() => renderAdminInvitationMail({ email: 'nou@example.test', name: 'Ion', courts: ['A'], url, expiresAt: '2026-12-03T12:00:00Z' }), /Invalid invitation URL/);
   });
 });
+
+test('a whole base uses the base invitation and names the base in the email (062)', async () => {
+  const { pathToFileURL } = require('node:url'), path = require('node:path');
+  const { createHandler } = await import(pathToFileURL(path.join(__dirname, '../functions/admin-invitations/handler.ts')).href);
+  const baseId = '11111111-2222-3333-4444-555555555555';
+  const calls = [];
+  const handler = createHandler({ url: 'https://x.supabase.co', anonKey: 'public-anon-key', resendKey: 'test-only' }, { fetch: async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify(url.includes('resend') ? { id: 'mail' } : { id: 'i1', email: 'a@b.ro', name: 'Admin Nou', courts: ['Court A'], base_name: 'Baza Unu', expires_at: '2099-01-01T10:00:00Z' }), { status: 200 });
+  } });
+  const send = body => handler(new Request('https://x.supabase.co/functions/v1/admin-invitations', { method: 'POST',
+    headers: { origin: 'https://spotivity.ro', authorization: 'Bearer abcdefghijklmnop.qrstuvwxyz.012345', 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+  const response = await send({ email: 'a@b.ro', name: 'Admin Nou', base_id: baseId });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).invitation.base_name, 'Baza Unu');
+  assert.match(calls[0].url, /rpc\/admin_create_base_invitation$/);
+  assert.equal(calls[0].body.p_base_id, baseId);
+  assert.equal(calls[0].body.p_court_ids, undefined);
+  assert.match(calls[1].body.text, /baza „Baza Unu”: toate terenurile/);
+  assert.equal((await send({ email: 'a@b.ro', name: 'Admin Nou', base_id: baseId, court_ids: [1] })).status, 400);
+  assert.equal((await send({ email: 'a@b.ro', name: 'Admin Nou', base_id: 'x' })).status, 400);
+  assert.equal(calls.length, 2);
+});
