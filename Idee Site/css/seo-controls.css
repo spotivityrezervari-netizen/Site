@@ -161,3 +161,10 @@
 @media (max-width: 360px) {
     .pagina-publica .home-section-heading h2 { font-size: clamp(22px, 7.2vw, 26px); }
 }
+
+/* 27.12: tablets with wide system fonts (Linux, some Android): the menu keeps its full width and the
+   search field gives up the missing pixels. */
+@media (min-width: 768px) and (max-width: 1023px) {
+    .pagina-publica .home-nav .home-desktop-nav { flex-shrink: 0; }
+    .pagina-publica .home-nav .home-nav-search { flex-shrink: 1; min-width: 96px; }
+}
