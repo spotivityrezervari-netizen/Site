@@ -153,3 +153,11 @@
 
 /* Footer links: at least 24px tall to tap (WCAG 2.2, target size). */
 .pagina-publica .home-footer-links a { display: inline-block; min-height: 24px; line-height: 24px; }
+
+/* Small phones: long Hungarian headings (Sportközpontok) must not widen the page,
+   also with the wider system fonts of Linux and some Android phones. */
+.pagina-publica .home-section-heading > * { min-width: 0; max-width: 100%; }
+.pagina-publica .home-section-heading h2, .pagina-publica #club-registration-heading { overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+    .pagina-publica .home-section-heading h2 { font-size: clamp(22px, 7.2vw, 26px); }
+}
