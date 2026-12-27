@@ -114,6 +114,8 @@ async function openBooking(page) {
         await page.setViewportSize({width: 390, height: 600});
         await openCourts(page);
         const chooser = page.locator('#modal-terenuri .modal-continut');
+        // The court cards arrive after the list request: measure once they are in (flaky on a busy machine).
+        await page.waitForFunction(() => { const node = document.querySelector('#modal-terenuri .modal-continut'); return node && node.scrollHeight - node.clientHeight > 60; }, null, {timeout: 15000}).catch(() => {});
         const chooserStart = await chooser.evaluate(node => {
             const box = node.getBoundingClientRect();
             return {x: box.left+8, y: box.bottom-100, scroll: node.scrollTop,
