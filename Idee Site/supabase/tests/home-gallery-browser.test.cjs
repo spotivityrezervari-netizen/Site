@@ -123,6 +123,9 @@ const paths=require('../../js/entity-paths.js');
    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+distance,y,{steps:12});await page.waitForTimeout(150);await page.mouse.up();await page.waitForTimeout(450);
   }
   await choose('Fotbal');await page.waitForTimeout(700);const home=page.url();
+  // This long headless session loses synthetic wheel events unless the page already listens for them
+  // (a short session delivers them without it). The listener does nothing.
+  await page.evaluate(()=>addEventListener('wheel',()=>{},{passive:true}));
   await drag(-200);await waitSport('Baschet');
   await drag(200);await waitSport('Fotbal');
   await drag(200);await waitSport('Tenis Picior');
