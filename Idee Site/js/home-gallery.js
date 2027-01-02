@@ -1,5 +1,6 @@
 /* Clear welcome photos rotate automatically from right to left. The rotation stops on hover,
-   on keyboard focus, with prefers-reduced-motion, and with the pause/play button (WCAG 2.2.2). */
+   on keyboard focus, with prefers-reduced-motion, and with the pause/play button (WCAG 2.2.2).
+   The photo can also be slid by hand: finger, mouse drag or a sideways touchpad swipe. */
 (() => {
     'use strict';
     function init() {
@@ -32,6 +33,7 @@
         let current = 0, desired = 0, generation = 0, pending = 0, timer;
         let previewGeneration = 0, transition = null, outgoingTransition = null;
         let paused = false, hovered = false, keyFocus = false, visible = false, bookingFocused = false;
+        let drag = null, dragged = false, wheelSum = 0, wheelLocked = false, wheelTimer;
 
         function syncCard(card, index) {
             const photo = photos[index];
@@ -70,7 +72,7 @@
             if (back.dataset.galleryIndex !== undefined) syncCard(back, Number(back.dataset.galleryIndex));
         }
         function canRotate() {
-            return visible && !document.hidden && !paused && !hovered && !keyFocus && !bookingFocused && !reduced.matches
+            return visible && !document.hidden && !paused && !hovered && !keyFocus && !bookingFocused && !drag && !reduced.matches
                 && !document.body.classList.contains('fara-scroll')
                 && !document.body.classList.contains('home-menu-open');
         }
@@ -125,7 +127,8 @@
                 back.hidden = true;
             } catch { if (version === previewGeneration) back.hidden = true; }
         }
-        async function show(index, manual = false) {
+        // direction: 1 brings the photo in from the right (next), -1 from the left (previous).
+        async function show(index, manual = false, direction = 1) {
             desired = index;
             const request = ++generation;
             pending = request;
@@ -142,7 +145,7 @@
                     fillCard(back, backImage, decoded, index);
                     back.hidden = false;
                     back.classList.add('is-entering');
-                    const distance = frame.clientWidth + 24;
+                    const distance = (frame.clientWidth + 24) * direction;
                     const timing = { duration: transitionDurationMs, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'forwards' };
                     outgoingTransition = front.animate([
                         { transform: 'translate3d(0, 0, 0)' },
@@ -167,6 +170,116 @@
                 }
             }
         }
+        // Sliding by hand. Vertical scrolling stays with the browser (touch-action: pan-y).
+        const step = direction => (current + direction + photos.length) % photos.length;
+        const shift = (card, x) => { card.style.transform = x === null ? '' : `translate3d(${x}px, 0, 0)`; };
+        function place() {
+            const distance = frame.clientWidth + 24;
+            shift(front, drag.dx);
+            if (drag.ready !== drag.direction) return;
+            back.hidden = false;
+            back.classList.add('is-entering');
+            shift(back, drag.dx + drag.direction * distance);
+        }
+        async function aim(direction) {
+            const own = drag, index = step(direction);
+            own.direction = direction; own.ready = 0; back.hidden = true;
+            try {
+                const decoded = await photoImage(index);
+                if (drag !== own || own.direction !== direction) return;
+                fillCard(back, backImage, decoded, index);
+                own.ready = direction;
+                place();
+            } catch { /* the neighbour could not load: only the current photo follows the hand */ }
+        }
+        async function release(cancelled, time) {
+            const { dx, direction, ready, moving } = drag;
+            const speed = time - drag.at > 100 ? 0 : drag.speed;   // a hand that stopped is not a flick
+            drag = null;
+            frame.classList.remove('is-dragging');
+            if (!moving) { schedule(); return; }
+            // A long enough pull or a quick flick changes the photo; anything else springs back.
+            const far = Math.abs(dx) > Math.min(70, frame.clientWidth * .2);
+            const flick = Math.abs(dx) > 30 && speed * dx > 0 && Math.abs(speed) > .35;
+            const commit = !cancelled && (far || flick) && Math.sign(dx) === -direction;
+            const distance = frame.clientWidth + 24, request = ++generation;
+            const target = commit ? -direction * distance : 0;
+            shift(front, null); shift(back, null);
+            if (reduced.matches || !front.animate || ready !== direction) {
+                back.hidden = true; back.classList.remove('is-entering');
+                if (commit) await show(step(direction), true, direction); else void preparePreview();
+                schedule(); return;
+            }
+            pending = request;
+            const timing = { duration: 280, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'forwards' };
+            const move = (card, from, to) => card.animate(
+                [{ transform: `translate3d(${from}px, 0, 0)` }, { transform: `translate3d(${to}px, 0, 0)` }], timing);
+            outgoingTransition = move(front, dx, target);
+            transition = move(back, dx + direction * distance, target + direction * distance);
+            try { await transition.finished; } catch { return; }
+            if (request !== generation) return;
+            if (commit) {
+                current = desired = Number(back.dataset.galleryIndex);
+                fillCard(front, image, backImage, current);
+                image.dataset.gallerySport = photos[current].sport;
+                syncControls();
+            }
+            cancelTransition();
+            pending = 0;
+            void preparePreview(); schedule();
+        }
+        frame.style.touchAction = 'pan-y pinch-zoom';
+        frame.style.userSelect = 'none';
+        frame.addEventListener('dragstart', event => event.preventDefault());
+        frame.addEventListener('pointerdown', event => {
+            if (!event.isPrimary || event.button !== 0) return;
+            dragged = false;
+            drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, direction: 0, ready: 0, speed: 0, at: event.timeStamp, moving: false };
+            clearTimeout(timer);
+        });
+        frame.addEventListener('pointermove', event => {
+            if (!drag || event.pointerId !== drag.id) return;
+            const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+            if (!drag.moving) {
+                if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
+                drag.moving = dragged = true;
+                generation++; previewGeneration++; pending = 0; desired = current;
+                cancelTransition();
+                frame.classList.add('is-dragging');
+                try { frame.setPointerCapture(event.pointerId); } catch { /* the pointer is already gone */ }
+            }
+            drag.speed = (dx - drag.dx) / Math.max(1, event.timeStamp - drag.at);
+            drag.at = event.timeStamp;
+            drag.dx = dx;
+            const direction = dx < 0 ? 1 : -1;
+            if (direction !== drag.direction) void aim(direction);
+            place();
+        });
+        const ended = cancelled => event => { if (drag && event.pointerId === drag.id) void release(cancelled, event.timeStamp); };
+        frame.addEventListener('pointerup', ended(false));
+        frame.addEventListener('pointercancel', ended(true));
+        window.addEventListener('pointerup', ended(false));
+        window.addEventListener('pointercancel', ended(true));
+        // A slide must not also open the sport page.
+        frame.addEventListener('click', event => {
+            if (!dragged) return;
+            dragged = false;
+            if (event.detail === 0) return;   // keyboard activation
+            event.preventDefault(); event.stopPropagation();
+        }, true);
+        // Touchpad: one sideways swipe is one photo, however long its inertia lasts.
+        frame.addEventListener('wheel', event => {
+            if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+            event.preventDefault();       // keep the browser from going back/forward in history
+            clearTimeout(wheelTimer);
+            wheelTimer = setTimeout(() => { wheelLocked = false; wheelSum = 0; }, 220);
+            if (wheelLocked) return;
+            wheelSum += event.deltaX * (event.deltaMode === 1 ? 16 : 1);
+            if (Math.abs(wheelSum) < 40) return;
+            wheelLocked = true;
+            const direction = Math.sign(wheelSum);
+            void show(step(direction), true, direction).then(schedule);
+        }, { passive: false });
         for (const card of [front, back]) {
             const link = card.querySelector('.welcome-photo-link');
             // The incoming copy is pointer-operable, but never receives keyboard

@@ -114,6 +114,39 @@ const paths=require('../../js/entity-paths.js');
   // Mouse hover holds the photo too.
   await page.locator('[data-photo-current]').hover();const hovered=await cover.getAttribute('data-gallery-sport');await page.waitForTimeout(2850);assert.equal(await cover.getAttribute('data-gallery-sport'),hovered,'Hover holds the photo');await page.mouse.move(2,2);
   await page.emulateMedia({reducedMotion:'reduce'});await choose('Tenis');await page.waitForTimeout(2700);assert.equal(await cover.getAttribute('data-gallery-sport'),'Tenis');
+  // Sliding by hand: mouse drag, touchpad and finger, both directions, without opening the sport page.
+  await page.emulateMedia({reducedMotion:'no-preference'});await page.mouse.move(2,2);
+  const sportNow=()=>cover.getAttribute('data-gallery-sport');
+  const waitSport=sport=>page.waitForFunction(sport=>document.querySelector('.welcome-cover').dataset.gallerySport===sport&&document.querySelector('[data-photo-next]').hidden,sport);
+  async function drag(distance){
+   const box=await page.locator('.welcome-photo-frame').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+distance,y,{steps:12});await page.waitForTimeout(150);await page.mouse.up();await page.waitForTimeout(450);
+  }
+  await choose('Fotbal');await page.waitForTimeout(700);const home=page.url();
+  await drag(-200);await waitSport('Baschet');
+  await drag(200);await waitSport('Fotbal');
+  await drag(200);await waitSport('Tenis Picior');
+  await choose('Fotbal');await page.waitForTimeout(700);
+  await drag(-25);assert.equal(await sportNow(),'Fotbal','A short pull springs back');
+  assert.equal(page.url(),home,'Sliding does not open the sport page');
+  assert.equal(await front.evaluate(card=>card.getBoundingClientRect().x===card.parentElement.getBoundingClientRect().x+(card.parentElement.clientWidth-card.offsetWidth)/2||getComputedStyle(card).transform==='none'),true);
+  await page.locator('.welcome-photo-frame').hover();await page.mouse.wheel(120,0);await page.mouse.wheel(90,0);await waitSport('Baschet');
+  await page.waitForTimeout(800);assert.equal(await sportNow(),'Baschet','One swipe, one photo');
+  await page.mouse.wheel(-120,0);await waitSport('Fotbal');await page.mouse.move(2,2);
+  // Finger, on a phone-sized touch screen.
+  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+  await choose('Fotbal');await page.locator('.welcome-photo-frame').scrollIntoViewIfNeeded();await page.waitForTimeout(700);
+  const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true});
+  async function swipe(dx,dy=0){
+   const box=await page.locator('.welcome-photo-frame').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+   const send=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+   await send('touchStart',[{x,y}]);for(let i=1;i<=10;i++){await send('touchMove',[{x:x+dx*i/10,y:y+dy*i/10}]);await page.waitForTimeout(16);}await send('touchEnd',[]);await page.waitForTimeout(600);
+  }
+  await swipe(-160);await waitSport('Baschet');
+  await swipe(160);await waitSport('Fotbal');
+  const scrolled=await page.evaluate(()=>scrollY);await swipe(0,-200);assert.ok(await page.evaluate(()=>scrollY)>scrolled,'A vertical swipe still scrolls the page');
+  assert.equal(new URL(page.url()).pathname,new URL(home).pathname);
+  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
   const afterMetadata=await page.evaluate(()=>({h1:document.querySelectorAll('h1').length,canonical:document.querySelector('link[rel="canonical"]').href,title:document.title,json:document.querySelector('#spotivity-seo-data').textContent}));assert.deepEqual(afterMetadata,metadata);
   for(const sport of sports)assert.ok(await page.locator(`a[href$="ro/sporturi/${slugs[sport]}/"]`).count()>0);
   assert.deepEqual(errors,[]);// The fixture swaps Tenis to a 2.4 s image and back again; the page's own img then drops the superseded load (ERR_ABORTED), which is normal browser behaviour.
